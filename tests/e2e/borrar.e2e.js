@@ -24,10 +24,12 @@ const server = () => JSON.parse(fs.readFileSync(path.join(SRV, 'gamevault/data/c
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark' });
   const page = await ctx.newPage(); CUR.page = page;
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
+  if (process.env.DBG) page.on('response', async r => { if (r.url().includes('action=save') || r.url().includes('action=me')) console.log('NET', new Date().toISOString().slice(11,19), r.url().split('action=')[1], r.status(), (await r.text().catch(()=>'')).slice(0,160)); });
   page.on('console', m => { if (m.type() === 'error' && !/favicon|401|409|Failed to load resource/.test(m.text())) errors.push('console: ' + m.text()); });
   const shot = n => page.screenshot({ path: path.join(OUT, `${String(step).padStart(2, '0')}-${n}.png`) });
   const counts = () => page.evaluate(() => window.api.io.counts());
-  const subido = async () => { for (let i = 0; i < 40; i++) { if (!JSON.parse(await page.evaluate(() => localStorage.getItem('gv-sync') || '{}')).dirty) return; await page.waitForTimeout(400); } throw new Error('no se subió'); };
+  // la subida espera a que paren los cambios (p. ej. al completar datos del juego en segundo plano), como mucho 45 s
+  const subido = async () => { for (let i = 0; i < 150; i++) { if (!JSON.parse(await page.evaluate(() => localStorage.getItem('gv-sync') || '{}')).dirty) return; await page.waitForTimeout(400); } throw new Error('no se subió: ' + await page.evaluate(() => localStorage.getItem('gv-sync')) + ' · ' + await page.locator('.sidebar-account').innerText().catch(() => '')); };
 
   await page.goto(URL0);
   await page.locator('.gv-gate input[autocomplete=username]').fill('soiber');

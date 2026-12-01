@@ -34,6 +34,10 @@ Las bases de datos de versiones anteriores se actualizan solas al abrir la 1.8 (
 
 ---
 
+## Novedades de la 2.4.4
+
+- **Lista de deseos**: el nombre busca en RAWG mientras escribes, igual que en «Nuevo juego». Si eliges antes la consola, solo salen juegos de esa consola; al elegir uno se rellenan género, desarrolladora, fecha, notas y carátulas. La consola puede ser una de las tuyas o cualquier otra del catálogo (para deseos de consolas que aún no tienes).
+
 ## Novedades de la 2.4.3
 
 - **Borrar juegos y consolas, a la vista**:

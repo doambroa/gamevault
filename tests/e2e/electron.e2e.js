@@ -352,7 +352,33 @@ const assert = (c, m) => { if (!c) throw new Error(m || 'assert'); };
     await page.getByRole('button', { name: 'Lista de deseos' }).click();
     await page.getByRole('button', { name: /Añadir deseo/ }).click();
     const modal = page.locator('.modal-box');
-    await modal.getByPlaceholder('Nombre del juego…').fill('Jet Set Radio');
+    // Búsqueda en RAWG mientras escribes (como en Nuevo juego), solo de la consola elegida; al elegir se autorrellena
+    await page.evaluate(() => {
+      window.__rawg = [];
+      const orig = window.__fetchOrig || (window.__fetchOrig = window.fetch);
+      window.fetch = async (u, o) => {
+        const url = String(u);
+        if (!url.includes('api.rawg.io/api/games')) return orig(u, o);
+        window.__rawg.push(url);
+        const json = x => new Response(JSON.stringify(x), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        if (url.includes('/screenshots')) return json({ results: [{ image: 'https://media.rawg.io/shot1.jpg' }] });
+        if (/\/games\/\d+/.test(url)) return json({ id: 77, name: 'Jet Set Radio', background_image: 'https://media.rawg.io/jsr.jpg', released: '2000-11-24',
+          genres: [{ name: 'Action' }], developers: [{ name: 'Smilebit' }], description_raw: 'Grafitis y patines por Tokio-to.' });
+        return json({ results: [{ id: 77, name: 'Jet Set Radio', background_image: 'https://media.rawg.io/jsr.jpg', released: '2000-11-24', genres: [{ name: 'Action' }] }] });
+      };
+    });
+    await modal.locator('select').first().selectOption({ label: 'Dreamcast' });
+    await modal.getByPlaceholder('Escribe el nombre del juego…').fill('Jet Set');
+    await modal.getByText('Buscando en RAWG solo juegos de Dreamcast').waitFor({ timeout: 5000 });
+    const item = modal.locator('.sug-item', { hasText: 'Jet Set Radio' });
+    await item.waitFor({ timeout: 5000 });
+    assert((await page.evaluate(() => window.__rawg)).some(u => /platforms=106(&|$)/.test(u)), 'filtro de Dreamcast');
+    await shot('deseo-rawg');
+    await item.dispatchEvent('mousedown');
+    await modal.getByText('✅ Datos completados desde RAWG').waitFor({ timeout: 5000 });
+    assert(await modal.getByPlaceholder('Escribe el nombre del juego…').inputValue() === 'Jet Set Radio', 'nombre');
+    assert(await modal.locator('input[placeholder*="Nintendo"], input').evaluateAll(l => l.some(i => i.value === 'Smilebit')), 'desarrolladora autorrellenada');
+    await page.evaluate(() => { window.fetch = window.__fetchOrig; });
     await modal.getByRole('button', { name: /Añadir a deseos/ }).click();
     await page.locator('td', { hasText: 'Jet Set Radio' }).waitFor();
     await page.locator('[title="Mover a colección"]').first().click();

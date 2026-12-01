@@ -2,6 +2,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Plus, Heart, Edit2, Trash2, ShoppingCart, Wand2, Image, Loader } from 'lucide-react';
 import { Btn, Badge, PageHeader, EmptyState, ConfirmModal, Modal, Input, Select, Textarea, ImgThumbs, SkeletonList, CoverPicker } from '../../components/ui/index';
 import { autofillJuego } from '../../utils/rawg';
+import RawgNombre from '../../components/RawgNombre';
+import { CONSOLAS, claveConsola } from '../../data/consolas';
 import { useSort, SortTh } from '../../utils/useSort';
 import { parseImgs, thumb } from '../../utils/imgSrc';
 import { useNavigate } from 'react-router-dom';
@@ -214,12 +216,18 @@ function DeseoForm({open,initial,onClose,onSave,plataformas}) {
             <button className="rawg-btn" onClick={()=>setCovers(true)}><Image size={14}/> Carátulas</button>
             {fillMsg&&<span className="rawg-msg">{fillMsg}</span>}
           </div>
-          <div className="grid-2">
-            <Input label="Nombre *" value={f.nombre} onChange={s('nombre')} error={err.nombre} placeholder="Nombre del juego…"/>
-            <Select label="Plataforma" value={f.plataforma} onChange={s('plataforma')}>
-              <option value="">--</option>{plataformas.map(p=><option key={p.id} value={p.nombre}>{p.nombre}</option>)}
-            </Select>
-          </div>
+          {/* Primero la consola: así la búsqueda en RAWG trae solo juegos de esa consola */}
+          <Select label="Plataforma" value={f.plataforma} onChange={s('plataforma')}>
+            <option value="">--</option>
+            <optgroup label="Mis consolas">{plataformas.map(p=><option key={p.id} value={p.nombre}>{p.nombre}</option>)}</optgroup>
+            <optgroup label="Otras consolas">
+              {CONSOLAS.filter(c=>!plataformas.some(p=>claveConsola(p.nombre)===(c.img||claveConsola(c.nombre)))).map(c=><option key={c.nombre} value={c.nombre}>{c.nombre}</option>)}
+            </optgroup>
+          </Select>
+          <RawgNombre value={f.nombre} onChange={v=>setF(x=>({...x,nombre:v}))} error={err.nombre} plataforma={f.plataforma}
+            onPick={d=>{ setF(v=>({...v,nombre:d.nombre||v.nombre,genero:d.genero||v.genero,desarrolladora:d.desarrolladora||v.desarrolladora,
+              fechaLanzamiento:d.fechaLanzamiento||v.fechaLanzamiento,imagenes:d.imagenes?.length?d.imagenes:v.imagenes,
+              notas:v.notas||d.descripcion||'',rawgId:d.rawgId||v.rawgId})); setFillMsg('✅ Datos completados desde RAWG'); }}/>
           <div className="grid-3">
             <Select label="Género" value={f.genero} onChange={s('genero')}>
               <option value="">--</option>{GENEROS.map(g=><option key={g}>{g}</option>)}

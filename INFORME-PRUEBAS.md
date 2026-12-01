@@ -1,5 +1,13 @@
 # GameVault — Informe de pruebas y errores corregidos
 
+## Versión 2.4.4 (01-12-2026)
+
+Unitarias 46/46 · escritorio 44/44 · comunidad 43/43 · borrar 6/6 · retos 28/28 · Android 16/16 · iPhone 9/9 · accesorios 8/8.
+
+Probado: en «Nuevo juego deseado», con Dreamcast elegida, al escribir «Jet Set» se pide a RAWG solo de Dreamcast, sale la sugerencia y al elegirla se rellenan nombre, desarrolladora y el resto.
+
+Prueba de borrar: esperaba 16 s a que se subiera; la app espera a que paren los cambios (al crear un juego sigue completando sus datos en segundo plano), como mucho 45 s. La prueba ahora espera ese máximo (no era un fallo de la app).
+
 ## Versión 2.4.3 (22-11-2026)
 
 Unitarias 46/46 · escritorio 44/44 · comunidad 43/43 · **borrar 6/6 (prueba nueva, web con cuenta)** · retos 28/28 · Android 16/16 · iPhone 9/9 · accesorios 8/8.
