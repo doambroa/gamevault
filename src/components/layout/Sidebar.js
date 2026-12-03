@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Monitor, Gamepad2, Heart, BarChart2, Upload, Download, Settings, FolderOpen, MoreHorizontal, Users, ArrowLeftRight, Trophy, ExternalLink, Layers, Music, Award } from 'lucide-react';
+import { LayoutDashboard, Monitor, Gamepad2, Heart, BarChart2, Upload, Download, Settings, FolderOpen, MoreHorizontal, Users, ArrowLeftRight, Trophy, ExternalLink, Layers, Music, Award, Joystick } from 'lucide-react';
 import { AccountButton, AccountModal } from '../../community/ui';
 import { useAccount, useRequests, useNotifs, creditosUrl } from '../../community/account';
 import { NotifBell } from '../../community/Avisos';
@@ -21,6 +21,10 @@ const NAV = [
 const NAV_COMUNIDAD = [
   { to:'/prestamos',   icon:ArrowLeftRight,   label:'Préstamos'      , movil:true  },
   { to:'/comunidad',   icon:Users,            label:'Comunidad'      , movil:false },
+];
+// Soplo: la colección de ROMs, jugable en el navegador
+const NAV_JUGAR = [
+  { to:'/jugar',       icon:Joystick,         label:'Jugar'          , movil:false },
 ];
 // Retos Switcherino: playlist de la estación y porra de los Game Awards
 const NAV_RETOS = [
@@ -92,6 +96,8 @@ export default function Sidebar() {
           {NAV.map(i => navItem(i))}
           {conComunidad && <div className="nav-sep">Comunidad</div>}
           {conComunidad && NAV_COMUNIDAD.map(i => navItem(i))}
+          {conComunidad && acc.me && <div className="nav-sep">Soplo</div>}
+          {conComunidad && acc.me && NAV_JUGAR.map(i => navItem(i))}
           {conComunidad && <div className="nav-sep">Retos Switcherino</div>}
           {conComunidad && NAV_RETOS.map(i => navItem(i))}
           {cfUrl && <a className="nav-item nav-desk nav-ext" href={cfUrl} target="_blank" rel="noreferrer" title="Abrir Créditos Finales (los juegos que te pasas cada año)">
@@ -105,7 +111,7 @@ export default function Sidebar() {
         <div className={'sidebar-footer' + (moreOpen ? ' open' : '')} onClick={() => setMoreOpen(false)}>
           {conComunidad && <NotifBell variant="menu" onNavigate={() => setMoreOpen(false)}/>}
           {conComunidad && <button className="sidebar-action sidebar-mob" onClick={() => setShowAccount(true)}><Users size={14}/> {acc.me ? 'Mi cuenta' : 'Iniciar sesión'}</button>}
-          {[...NAV, ...(conComunidad ? [...NAV_COMUNIDAD, ...NAV_RETOS] : [])].filter(i => !i.movil).map(i => navItem(i, 'mob'))}
+          {[...NAV, ...(conComunidad ? [...NAV_COMUNIDAD, ...(acc.me ? NAV_JUGAR : []), ...NAV_RETOS] : [])].filter(i => !i.movil).map(i => navItem(i, 'mob'))}
           {cfUrl && <a className="sidebar-action sidebar-mob" href={cfUrl} target="_blank" rel="noreferrer"><Trophy size={14}/> Créditos Finales <ExternalLink size={11}/></a>}
           <button className="sidebar-action" onClick={doExport}>
             <Upload size={14}/> Exportar JSON

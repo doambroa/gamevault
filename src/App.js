@@ -20,6 +20,7 @@ import PilaPage         from './pages/Pila/PilaPage';
 import RetosPage        from './retos/RetosPage';
 import { initAccount, useAccount, IS_APP, reclamoGuardado, reclamarSinRecargar, olvidarReclamo } from './community/account';
 import { LoginScreen, ConflictModal, RemoteToast, ClaimBanner, AccountModal } from './community/ui';
+import JugarPage from './pages/Jugar/JugarPage';
 // Si se entra con un enlace a los retos (p. ej. el que se manda al grupo), se vuelve ahí aunque no tenga colección
 const HASH_INICIAL = typeof window !== 'undefined' ? window.location.hash || '' : '';
 
@@ -110,6 +111,7 @@ export default function App() {
               <Route path="/comunidad"       element={<ComunidadPage/>}/>
               <Route path="/comunidad/:user" element={<PerfilPage/>}/>
               <Route path="/prestamos"       element={<PrestamosPage/>}/>
+              <Route path="/jugar"           element={<JugarPage/>}/>
               <Route path="/retos"           element={<RetosPage/>}/>
               <Route path="/retos/playlist/:id" element={<RetosPage/>}/>
               <Route path="/retos/porra"     element={<RetosPage tab="porra"/>}/>

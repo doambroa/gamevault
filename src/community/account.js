@@ -58,6 +58,12 @@ export function useAccount() {
 const token = () => (IS_APP ? lsGet(LS_ACC, {}).token || '' : '');
 export const absUrl = p => (!p ? null : /^https?:\/\//i.test(p) ? p : state.server + p);
 export const creditosUrl = () => (state.server ? new URL('../creditos/', state.server).href : null);
+// Soplo (jugar a la colección de ROMs en el navegador). En las apps va el token de la cuenta, que Soplo también acepta.
+export const soploUrl = () => {
+  if (!state.server) return null;
+  const t = token();
+  return new URL('../soplo/web/', state.server).href + '?embed' + (t ? '#t=' + encodeURIComponent(t) : '');
+};
 
 async function call(action, { method = 'GET', body, params = {}, raw, server = state.server } = {}) {
   if (!server) throw new Error('No hay servidor configurado');
