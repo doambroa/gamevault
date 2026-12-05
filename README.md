@@ -36,6 +36,9 @@ Las bases de datos de versiones anteriores se actualizan solas al abrir la 1.8 (
 
 ## Novedades de la 2.5.2
 
+(Incluye el apartado «Jugar» con Soplo de la 2.5.0 y 2.5.1.)
+
+
 - **La pila**: el reto del mes tiene una X para quitarlo: «Solo el de este mes» o «No me rompas la puta cabeza, no quiero retos» (desaparece la sección). Abajo de la pila, «Volver a enseñarlos» lo deshace. Se recuerda en cada aparato.
 - Al aceptar un perfil de la tabla en la bienvenida, ya no se sigue ofreciendo «¿Eres …? Sí, son míos» después.
 
