@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Layers, Clock, Trophy, Shuffle, Target, Check, Hourglass, Archive, ExternalLink } from 'lucide-react';
+import { Layers, Clock, Trophy, Shuffle, Target, Check, Hourglass, Archive, ExternalLink, X } from 'lucide-react';
 import GameCard from '../../components/GameCard';
 import JuegoPanel from '../Juegos/JuegoPanel';
 import JuegoForm from '../Juegos/JuegoForm';
@@ -36,6 +36,15 @@ export default function PilaPage() {
   const hoy = new Date();
   const mesKey = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}`;
   const [giro, setGiro] = useState(() => { try { return Number(localStorage.getItem('gv-reto-' + mesKey)) || 0; } catch { return 0; } });
+  // El reto se puede quitar: solo el de este mes, o para siempre («no quiero retos»). Se recuerda en este aparato.
+  const lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } };
+  const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch {} };
+  const [sinRetos, setSinRetos] = useState(() => lsGet('gv-pila-sin-retos') === '1');
+  const [retoFuera, setRetoFuera] = useState(() => lsGet('gv-reto-fuera-' + mesKey) === '1');
+  const [quitando, setQuitando] = useState(false);
+  const quitarMes = () => { lsSet('gv-reto-fuera-' + mesKey, '1'); setRetoFuera(true); setQuitando(false); };
+  const noQuieroRetos = () => { lsSet('gv-pila-sin-retos', '1'); setSinRetos(true); setQuitando(false); };
+  const volverRetos = () => { lsSet('gv-pila-sin-retos', null); lsSet('gv-reto-fuera-' + mesKey, null); setSinRetos(false); setRetoFuera(false); };
 
   const load = useCallback(async () => {
     const [j, p] = await Promise.all([api.juegos.getAll({}), api.plataformas.getAll()]);
@@ -121,14 +130,23 @@ export default function PilaPage() {
         )}
       </div>
 
-      {retoJuegos.length === 2 && (
+      {retoJuegos.length === 2 && !sinRetos && !retoFuera && (
         <section className={'pila-reto' + (retoHechos === 2 ? ' hecho' : '')}>
           <div className="pila-reto-h">
             <Target size={18}/>
             <div><b>Reto de {MESES[hoy.getMonth()]}: pásate estos dos</b>
               <small>{retoHechos === 2 ? '¡Reto cumplido! 🎉' : `${retoHechos} de 2 · ${fmtH(retoJuegos.reduce((n, j) => n + (j.hltbMain || 0), 0))} en total`}{esteMes ? ` · este mes llevas ${esteMes} terminado${esteMes > 1 ? 's' : ''}` : ''}</small></div>
             {retoHechos < 2 && <button className="btn btn-ghost btn-sm" onClick={otroReto} title="Proponer otros dos"><Shuffle size={13}/> Otros dos</button>}
+            <button className="icon-btn pila-reto-x" onClick={() => setQuitando(q => !q)} title="Quitar el reto" aria-label="Quitar el reto"><X size={16}/></button>
           </div>
+          {quitando && (
+            <div className="pila-reto-quitar" role="group" aria-label="Quitar el reto">
+              <span>¿Fuera el reto?</span>
+              <button className="btn btn-secondary btn-sm" onClick={quitarMes}>Solo el de este mes</button>
+              <button className="btn btn-danger btn-sm" onClick={noQuieroRetos}>No me rompas la puta cabeza, no quiero retos</button>
+              <button className="gv-link" onClick={() => setQuitando(false)}>Cancelar</button>
+            </div>
+          )}
           <div className="pila-reto-js">
             {retoJuegos.map(j => (
               <div key={j.id} className={'pila-reto-j' + (hecho(j) ? ' ok' : '')}>
@@ -164,6 +182,7 @@ export default function PilaPage() {
             {!pleg.isClosed(g.k) && <div className="gcard-grid gcard-grid-sm">{g.js.map(card)}</div>}
           </section>
         ))}
+        {(sinRetos || retoFuera) && <p className="gv-muted pila-pie">{sinRetos ? 'Los retos del mes están quitados.' : 'Has quitado el reto de este mes.'} <button className="gv-link" onClick={volverRetos}>Volver a enseñarlos</button></p>}
         {sinFinal > 0 && <p className="gv-muted pila-pie">{sinFinal} juego{sinFinal !== 1 ? 's' : ''} marcado{sinFinal !== 1 ? 's' : ''} como «No tiene final» no cuentan. Se marca en la ficha de cada juego.</p>}
       </>)}
 

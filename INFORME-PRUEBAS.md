@@ -1,5 +1,16 @@
 # GameVault — Informe de pruebas y errores corregidos
 
+## Versión 2.5.2 (05-12-2026)
+
+Unitarias 46/46 · escritorio 45/45 (1 nueva) · comunidad 43/43 · borrar 6/6 · retos 28/28 · Android 16/16 · iPhone 9/9 · accesorios 8/8.
+
+Probado: quitar el reto (solo este mes / no quiero retos), que siga quitado al volver a la pila y «Volver a enseñarlos».
+
+Errores encontrados y corregidos:
+1. Tras aceptar un perfil de la tabla en la bienvenida, seguía saliendo «¿Eres David…? Sí, son míos» (la app no volvía a preguntar al servidor). Ahora la prueba comprueba que desaparece.
+
+Pruebas: el servidor PHP de pruebas atendía las peticiones de una en una y una lenta (datos de juegos completados en segundo plano) dejaba a las demás en cola; ahora atiende varias a la vez, como Apache. Las esperas de subida al servidor llegan a 60 s (la app espera como mucho 45 s a que paren los cambios).
+
 ## Versión 2.4.4 (01-12-2026)
 
 Unitarias 46/46 · escritorio 44/44 · comunidad 43/43 · borrar 6/6 · retos 28/28 · Android 16/16 · iPhone 9/9 · accesorios 8/8.

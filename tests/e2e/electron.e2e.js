@@ -628,6 +628,28 @@ const assert = (c, m) => { if (!c) throw new Error(m || 'assert'); };
     assert(await page.locator('.pila-sec').count() >= 1, 'sin grupos');
     await shot('pila');
   });
+  await check('Pila: el reto del mes se quita con la X (solo este mes, o «No me rompas la puta cabeza, no quiero retos») y se puede recuperar', async () => {
+    const reto = page.locator('.pila-reto');
+    await reto.waitFor();
+    await reto.getByRole('button', { name: 'Quitar el reto' }).click();
+    await reto.getByRole('button', { name: 'No me rompas la puta cabeza, no quiero retos' }).waitFor();
+    await shot('pila-quitar-reto');
+    await reto.getByRole('button', { name: 'Solo el de este mes' }).click();
+    await reto.waitFor({ state: 'detached' });
+    await page.getByText('Has quitado el reto de este mes.').waitFor();
+    await page.getByRole('button', { name: 'Volver a enseñarlos' }).click();
+    await reto.waitFor();
+    await reto.getByRole('button', { name: 'Quitar el reto' }).click();
+    await reto.getByRole('button', { name: 'No me rompas la puta cabeza, no quiero retos' }).click();
+    await reto.waitFor({ state: 'detached' });
+    await page.getByText('Los retos del mes están quitados.').waitFor();
+    await page.getByRole('button', { name: 'Inicio', exact: true }).click();       // al volver sigue quitado
+    await page.getByRole('button', { name: 'La pila' }).click();
+    await page.locator('.pila-hero-n').first().waitFor();
+    assert(await page.locator('.pila-reto').count() === 0, 'el reto ha vuelto');
+    await page.getByRole('button', { name: 'Volver a enseñarlos' }).click();
+    await reto.waitFor();
+  });
   await check('Historial de préstamos y «No tiene final» en la ficha del juego', async () => {
     const id = await page.evaluate(async () => {
       const j = (await window.api.juegos.getAll({})).find(x => /Booster Course/.test(x.nombre));
@@ -644,7 +666,9 @@ const assert = (c, m) => { if (!c) throw new Error(m || 'assert'); };
     await panel.locator('.hist-prest').getByText('Ana').waitFor({ timeout: 10000 });
     await panel.locator('.hist-prest').getByText(/01\/09\/2026/).waitFor();
     await shot('historial');
-    await panel.locator('.jp-sinfinal input').check();
+    await panel.locator('.jp-sinfinal input').click();                       // se guarda al momento (se espera a que conste)
+    await page.waitForFunction(i => window.api.juegos.getAll({}).then(l => l.find(x => x.id === i).sinFinal === 1), id);
+    await panel.locator('.jp-sinfinal input:checked').waitFor();
     await panel.locator('.jp-close').click();
     await page.waitForFunction(n => Number(document.querySelector('.pila-hero-n b').textContent.replace(/\D/g, '')) === n - 1, n0);
     assert(await page.evaluate(i => window.api.juegos.getAll({}).then(l => l.find(x => x.id === i).sinFinal), id) === 1, 'no se guardó');    await page.getByRole('button', { name: 'Inicio', exact: true }).click();

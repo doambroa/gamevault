@@ -32,7 +32,8 @@ execFileSync('php', ['-r', `
 $h = password_hash('prueba1', PASSWORD_DEFAULT);
 $u = []; foreach (['soiber'=>'soiber','daconstenla'=>'daconstenla','zlotny'=>'Zlotny','adriex86'=>'AdriEx86'] as $k=>$d) $u[$k] = ['hash'=>$h,'display'=>$d,'created'=>'2026-10-31','public'=>false];
 file_put_contents($argv[1].'/users.json', json_encode($u));`, path.join(SRV, 'creditos/data')]);
-const php = spawn('php', ['-S', `127.0.0.1:${PORT}`, '-t', SRV], { stdio: 'ignore' });
+// varias peticiones a la vez, como Apache (si no, una petición lenta deja a las demás en cola)
+const php = spawn('php', ['-S', `127.0.0.1:${PORT}`, '-t', SRV], { stdio: 'ignore', env: { ...process.env, PHP_CLI_SERVER_WORKERS: '6' } });
 const server = file => JSON.parse(fs.readFileSync(path.join(DATA, file), 'utf8'));
 const hoyISO = (d = 0) => { const f = new Date(); f.setDate(f.getDate() + d); const p = n => String(n).padStart(2, '0'); return `${f.getFullYear()}-${p(f.getMonth() + 1)}-${p(f.getDate())}`; };
 

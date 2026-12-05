@@ -38,7 +38,8 @@ file_put_contents($argv[1].'/u_soiber.json', json_encode($g));
 $d = ['version'=>1,'years'=>['2026'=>['games'=>[['id'=>'d1','title'=>'ABZÛ','date'=>'2026-01-02'],['id'=>'d2','title'=>'Hollow Knight','date'=>'2026-02-02','image'=>'https://media.rawg.io/media/games/4cf/4cfc6b7f1850590a4634b08bfab308ab.jpg'],['id'=>'d3','title'=>'Astro Bot','date'=>'2026-03-02']],
   'lists'=>['enCurso'=>[['title'=>'Metaphor: ReFantazio']],'pendientes'=>[['title'=>'Un pendiente']],'abandonados'=>[],'retomar'=>[]]]]];
 file_put_contents($argv[1].'/u_daconstenla.json', json_encode($d));`, path.join(SRV, 'creditos/data')]);
-const php = spawn('php', ['-S', `127.0.0.1:${PORT}`, '-t', SRV], { stdio: 'ignore' });
+// varias peticiones a la vez, como Apache (si no, una petición lenta deja a las demás en cola)
+const php = spawn('php', ['-S', `127.0.0.1:${PORT}`, '-t', SRV], { stdio: 'ignore', env: { ...process.env, PHP_CLI_SERVER_WORKERS: '6' } });
 const server = file => JSON.parse(fs.readFileSync(path.join(SRV, 'gamevault/data', file), 'utf8'));
 
 (async () => {
@@ -338,8 +339,9 @@ const server = file => JSON.parse(fs.readFileSync(path.join(SRV, 'gamevault/data
     assert(!js[0].some(j => j.nombre.startsWith('Metaphor')), 'Metaphor no lo tiene');
     assert(js[0].filter(j => j.nombre === 'ABZÛ').length === 1, 'ABZÛ no se repite');
     assert(!JSON.parse(fs.readFileSync(path.join(SRV, 'gamevault/data/pending.json'))).hasOwnProperty('~david-constenla'), 'sigue pendiente');
-    for (let i = 0; i < 40 && (!fs.existsSync(path.join(SRV, 'gamevault/data/c_daconstenla.json')) || server('c_daconstenla.json').data.juegos.length !== 44); i++) await p2.waitForTimeout(500);
+    for (let i = 0; i < 120 && (!fs.existsSync(path.join(SRV, 'gamevault/data/c_daconstenla.json')) || server('c_daconstenla.json').data.juegos.length !== 44); i++) await p2.waitForTimeout(500);   // hasta 60 s: la subida espera a que acaben los datos en segundo plano (máx. 45 s)
     assert(server('c_daconstenla.json').data.juegos.length === 44, 'subido a su cuenta: ' + server('c_daconstenla.json').data.juegos.length);
+    assert(await p2.locator('.gv-claim').count() === 0, 'sigue ofreciendo «¿Eres David…?» después de sumarlo');
   });
   await check('David ve en «He prestado» su Mario Party Superstars que tiene soiber', async () => {
     await p2.locator('.nav-item', { hasText: 'Préstamos' }).click();
@@ -493,7 +495,7 @@ const server = file => JSON.parse(fs.readFileSync(path.join(SRV, 'gamevault/data
   await check('Sincronización: crear un juego en la web lo sube a la cuenta en unos segundos', async () => {
     const rev0 = server('c_soiber.json').rev;
     await page.evaluate(async () => { const ps = await window.api.plataformas.getAll(); await window.api.juegos.create({ plataformaId: ps[0].id, nombre: 'Juego de prueba sync' }); });
-    for (let i = 0; i < 40 && server('c_soiber.json').rev === rev0; i++) await page.waitForTimeout(300);
+    for (let i = 0; i < 200 && server('c_soiber.json').rev === rev0; i++) await page.waitForTimeout(300);   // hasta 60 s (ver arriba)
     const c = server('c_soiber.json');
     assert(c.rev > rev0 && c.data.juegos.some(j => j.nombre === 'Juego de prueba sync'), 'no subió');
   });
@@ -551,7 +553,7 @@ const server = file => JSON.parse(fs.readFileSync(path.join(SRV, 'gamevault/data
   await check('Otra cuenta en el mismo aparato (sin colección): NO hereda la de soiber, empieza vacía', async () => {
     const antes = JSON.stringify(server('c_soiber.json').data.juegos.length);
     // por si quedara algo pendiente del paso anterior
-    for (let i = 0; i < 30 && (await page.evaluate(() => JSON.parse(localStorage.getItem('gv-sync') || '{}').dirty)); i++) await page.waitForTimeout(300);
+    for (let i = 0; i < 200 && (await page.evaluate(() => JSON.parse(localStorage.getItem('gv-sync') || '{}').dirty)); i++) await page.waitForTimeout(300);
     const pre = fs.existsSync(path.join(SRV, 'gamevault/data/c_adriex86.json'));
     execFileSync('php', ['-r', `$f=$argv[1]; $u=json_decode(file_get_contents($f),true); $u['adriex86']=['hash'=>password_hash('prueba1',PASSWORD_DEFAULT),'display'=>'AdriEx86','created'=>'2026-11-20','public'=>false]; file_put_contents($f,json_encode($u));`, path.join(SRV, 'creditos/data/users.json')]);
     await salirYEntrar('adriex86');

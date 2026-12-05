@@ -16,7 +16,8 @@ if (process.env.GV_SEED) for (const f of fs.readdirSync(process.env.GV_SEED)) fs
 fs.mkdirSync(path.join(SRV, 'creditos/data'), { recursive: true });
 fs.writeFileSync(path.join(SRV, 'creditos/api.php'), '<?php');
 execFileSync('php', ['-r', `$h=password_hash('prueba1',PASSWORD_DEFAULT); file_put_contents($argv[1].'/users.json', json_encode(['soiber'=>['hash'=>$h,'display'=>'soiber','created'=>'2026-10-31','public'=>false]]));`, path.join(SRV, 'creditos/data')]);
-const php = spawn('php', ['-S', `127.0.0.1:${PORT}`, '-t', SRV], { stdio: 'ignore' });
+// varias peticiones a la vez, como Apache (si no, una petición lenta deja a las demás en cola)
+const php = spawn('php', ['-S', `127.0.0.1:${PORT}`, '-t', SRV], { stdio: 'ignore', env: { ...process.env, PHP_CLI_SERVER_WORKERS: '6' } });
 const server = () => JSON.parse(fs.readFileSync(path.join(SRV, 'gamevault/data/c_soiber.json'), 'utf8'));
 (async () => {
   await new Promise(r => setTimeout(r, 800));

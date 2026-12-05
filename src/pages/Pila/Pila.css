@@ -22,3 +22,7 @@
 .pila-sec{margin-bottom:18px}
 .pila-sec .grp-head svg:not(.grp-chev){color:var(--text-2)}
 .pila-pie{margin-top:10px}
+
+.pila-reto-x{flex-shrink:0;align-self:flex-start}
+.pila-reto-quitar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:-4px 0 12px;padding:10px 12px;border-radius:var(--r);background:var(--bg-1);border:1px dashed var(--border);font-size:13px;color:var(--text-1)}
+.pila-reto-quitar>span{font-weight:600;color:var(--text-0);margin-right:4px}

@@ -521,5 +521,7 @@ export const olvidarReclamo = () => { try { localStorage.removeItem(LS_RECLAMAR)
 export async function reclamarSinRecargar(id, code = '') {
   const r = await call('claim', { method: 'POST', body: { id, code } });
   await pull({ reload: false });
+  // que deje de ofrecerse el perfil ya sumado (el aviso «¿Eres …?» sale de me.claimable)
+  try { const me = await call('me'); if (me?.user) set({ me }); } catch {}
   return r;
 }
