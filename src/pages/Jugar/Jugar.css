@@ -2,3 +2,9 @@
 .jugar-frame{flex:1;border:0;width:100%;height:100%;background:var(--bg-0, #080810)}
 .jugar-vacio{padding:28px 0;color:var(--text-2)}
 .main:has(.jugar){position:relative;overflow:hidden;padding:0}
+/* móvil: la barra de navegación de abajo es fija; el marco de Soplo acaba encima de ella (si no, tapa su botón «Jugar») */
+@media (max-width: 820px){
+  .jugar{bottom:calc(61px + env(safe-area-inset-bottom))}
+}
+/* en «Jugar» el aviso del tema no tapa el juego (sale en otra página) */
+.shell:has(.jugar) .theme-hint{display:none}
