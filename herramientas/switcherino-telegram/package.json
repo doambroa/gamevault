@@ -1,0 +1,11 @@
+{
+  "name": "switcherino-telegram",
+  "version": "1.0.0",
+  "description": "Lee el grupo de Telegram con tu cuenta y manda los vídeos de YouTube a la playlist de GameVault",
+  "main": "index.js",
+  "bin": "index.js",
+  "license": "Unlicense",
+  "private": true,
+  "dependencies": { "telegram": "^2.26.22" },
+  "pkg": { "targets": ["node20-win-x64"], "outputPath": "dist" }
+}

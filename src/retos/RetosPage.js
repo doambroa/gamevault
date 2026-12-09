@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Music, Award, Plus, Pencil, Trash2, Play, ListMusic, Copy, Check, Youtube, Users, ChevronDown, Lock, CalendarDays, Link2, Loader } from 'lucide-react';
+import { Music, Award, Plus, Pencil, Trash2, Play, ListMusic, Copy, Check, Youtube, Users, ChevronDown, Lock, CalendarDays, Link2, Loader, Send } from 'lucide-react';
 import { PageHeader, Btn, SkeletonList, EmptyState } from '../components/ui/index';
 import { useAccount, fetchRetos, aportarTema } from '../community/account';
 import { Avatar } from '../community/ui';
 import { NeedAccount } from '../community/ComunidadPage';
 import { ytId, ytThumb, ytWatch, ytLista, estacion, fechaDia, fmtDia, comoDocumento, copiar } from './util';
 import { PlaylistEditor, AliasModal } from './RetosAdmin';
+import { TelegramModal } from './TelegramAdmin';
 import PorraView from './Porra';
 import './Retos.css';
 
@@ -60,6 +61,7 @@ function PlaylistTab({ data, me, recargar, selId, onSel }) {
   const pls = data.playlists || [];
   const [editar, setEditar] = useState(null);       // null | {} (nueva) | playlist
   const [alias, setAlias] = useState(false);
+  const [tg, setTg] = useState(false);
   const def = pls.find(p => p.estado === 'activo' && p.hoy <= p.dias.length) || pls.find(p => p.estado === 'activo') || pls.find(p => p.estado === 'borrador') || pls[0];
   const pl = pls.find(p => p.id === selId) || def;
   return (
@@ -78,14 +80,15 @@ function PlaylistTab({ data, me, recargar, selId, onSel }) {
       {!pl ? (
         <EmptyState icon={<Music size={52}/>} title="Todavía no hay ninguna playlist"
           description={data.admin ? 'Crea la primera con «Nueva playlist»: pegas las frases (una por día) y eliges cuándo empieza.' : 'Cuando se arranque la próxima, aquí saldrá la frase de cada día para que pongas tu tema.'}/>
-      ) : <PlaylistView key={pl.id} pl={pl} me={me} admin={data.admin} gente={data.gente || []} recargar={recargar} onEditar={() => setEditar(pl)} onAlias={() => setAlias(true)}/>}
+      ) : <PlaylistView key={pl.id} pl={pl} me={me} admin={data.admin} gente={data.gente || []} recargar={recargar} onEditar={() => setEditar(pl)} onAlias={() => setAlias(true)} onTelegram={() => setTg(true)}/>}
       {editar && <PlaylistEditor pl={editar.id ? editar : null} onClose={() => setEditar(null)} onSaved={async p => { setEditar(null); await recargar(); if (p?.id) onSel(p.id); }}/>}
       {alias && <AliasModal data={data} onClose={() => setAlias(false)} recargar={recargar}/>}
+      {tg && <TelegramModal gente={data.gente || []} onClose={() => setTg(false)} recargar={recargar}/>}
     </>
   );
 }
 
-function PlaylistView({ pl, me, admin, gente, recargar, onEditar, onAlias }) {
+function PlaylistView({ pl, me, admin, gente, recargar, onEditar, onAlias, onTelegram }) {
   const E = estacion(pl.estacion);
   const n = pl.dias.length;
   const terminado = pl.estado === 'terminado' || pl.hoy > n;
@@ -147,6 +150,7 @@ function PlaylistView({ pl, me, admin, gente, recargar, onEditar, onAlias }) {
             <Btn variant="ghost" size="sm" onClick={onEditar}><Pencil size={14}/> Editar</Btn>
             <Btn variant="ghost" size="sm" onClick={doCopiar}>{copiado ? <Check size={14}/> : <Copy size={14}/>} {copiado ? 'Copiado' : 'Copiar como documento'}</Btn>
             <Btn variant="ghost" size="sm" onClick={onAlias}><Users size={14}/> Quién es quién</Btn>
+            {pl.estado === 'activo' && <Btn variant="ghost" size="sm" onClick={onTelegram}><Send size={14}/> Telegram</Btn>}
           </>}
         </div>
       </div>
@@ -237,7 +241,7 @@ function Tema({ a, mio, admin, pl, i, recargar, onEditar }) {
       <div className="pl-tema-txt">
         <a className="pl-tema-t" href={url} target="_blank" rel="noreferrer">{a.titulo || 'Vídeo de YouTube'}</a>
         {a.nota && <small className="pl-nota">{a.nota}</small>}
-        <span className="pl-quien"><Avatar user={a.quien} size={20}/>{a.quien?.display}{a.quien?.sinCuenta && <i title="Sin cuenta en GameVault"> · sin cuenta</i>}</span>
+        <span className="pl-quien"><Avatar user={a.quien} size={20}/>{a.quien?.display}{a.quien?.sinCuenta && <i title="Sin cuenta en GameVault"> · sin cuenta</i>}{a.via === 'telegram' && <i className="pl-via" title="Puesto desde el grupo de Telegram"><Send size={11}/> Telegram</i>}</span>
       </div>
       {(mio || admin) && (
         <div className="pl-tema-acc">

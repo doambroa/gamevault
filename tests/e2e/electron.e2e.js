@@ -32,7 +32,7 @@ const assert = (c, m) => { if (!c) throw new Error(m || 'assert'); };
   });
   let page = await app.firstWindow();
   CUR.page = page;
-  page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+  page.on('console', m => { if (m.type() === 'error' && !/media\.rawg\.io/.test(m.location()?.url || '')) errors.push('console: ' + m.text() + (m.location()?.url ? ' ← ' + m.location().url : '')); });
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
   page.on('dialog', d => { results.push(`   (alerta: "${d.message().slice(0, 90)}")`); d.accept(); });
   // el perfil de Electron se comparte entre ejecuciones: partir del tamaño de texto automático

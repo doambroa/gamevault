@@ -244,3 +244,30 @@
 .pl-intro-box p{margin:0;color:var(--text-1);font-size:14px;line-height:1.55;white-space:pre-line}
 @media (max-width: 1250px){ .pl-video{width:280px} .pl-video-img{width:120px} }
 @media (max-width: 760px){ .pl-video{width:100%;margin:0} .pl-hero{align-items:stretch} }
+
+/* Telegram (administrador) */
+.tg{display:flex;flex-direction:column;gap:14px}
+.tg-estado{border:1px solid var(--border);border-radius:12px;padding:12px 14px;background:var(--bg-2)}
+.tg-estado.bien{border-color:color-mix(in srgb,#22c55e 45%,var(--border))}
+.tg-estado.mal{border-color:color-mix(in srgb,#f59e0b 60%,var(--border))}
+.tg-estado-t{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--text-1)}
+.tg-estado.bien .tg-estado-t svg{color:#22c55e;flex:none;margin-top:2px}
+.tg-estado.mal .tg-estado-t svg{color:#f59e0b;flex:none;margin-top:2px}
+.tg-aviso{display:flex;gap:6px;font-size:12px;color:var(--text-1);margin:8px 0 0;line-height:1.5}
+.tg-aviso svg{flex:none;color:#f59e0b;margin-top:3px}
+.tg-setup{display:flex;flex-direction:column;gap:6px}
+.tg-pasos{margin:0 0 6px;padding-left:20px;font-size:13px;color:var(--text-1);line-height:1.6}
+.tg-bloque h4{margin:0 0 4px;font-size:13px;color:var(--text-0)}
+.tg-imp{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--text-1);margin:8px 0 0}
+.tg-imp svg{color:#22c55e;flex:none}
+.tg-log{display:flex;flex-direction:column;gap:2px;max-height:260px;overflow:auto;border:1px solid var(--border);border-radius:10px;padding:6px}
+.tg-log-row{display:flex;gap:8px;align-items:baseline;font-size:12px;padding:3px 4px;border-radius:6px}
+.tg-log-row:nth-child(odd){background:var(--bg-2)}
+.tg-log-h{flex:none;width:88px;font-weight:600;color:var(--text-2)}
+.tg-log-row.h-puesto .tg-log-h,.tg-log-row.h-cambiado .tg-log-h{color:#22c55e}
+.tg-log-row.h-no .tg-log-h{color:#f59e0b}
+.tg-log-t{flex:1;min-width:0;color:var(--text-1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tg-log-t a{color:var(--text-0)}
+.tg-log-row small{flex:none;color:var(--text-2)}
+.rt-alias-row b small{font-weight:400;color:var(--text-2)}
+.pl-via{display:inline-flex;align-items:center;gap:3px;font-style:normal;color:#38bdf8;margin-left:6px;font-size:11px}

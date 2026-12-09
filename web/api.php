@@ -18,7 +18,7 @@
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Headers: Content-Type, X-GV-Token, X-GV');
+header('Access-Control-Allow-Headers: Content-Type, X-GV-Token, X-GV, X-GV-Ingesta');
 header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') { http_response_code(204); exit; }
 
@@ -201,6 +201,7 @@ function ytId($url) {
 }
 // Título del vídeo con oEmbed de YouTube (sin clave). Si no hay internet en el servidor, sin título.
 function ytTitulo($id) {
+  if (($f = getenv('GV_YT_FALSO')) && is_file($f)) { $t = readJson($f, [])[$id] ?? null; return $t ? ['titulo' => $t, 'canal' => 'Prueba'] : null; }   // solo en las pruebas
   $u = 'https://www.youtube.com/oembed?format=json&url=' . rawurlencode("https://www.youtube.com/watch?v=$id");
   $ctx = ['http' => ['timeout' => 6, 'ignore_errors' => true, 'header' => "User-Agent: GameVault\r\n"]];
   foreach ([ini_get('openssl.cafile'), dirname(PHP_BINARY) . '/extras/ssl/cacert.pem', 'C:/xampp/php/extras/ssl/cacert.pem'] as $ca)
@@ -283,6 +284,169 @@ function leerAvisoClave($u, $clave) {
 }
 function slugId($s) { $s = strtr(mb_strtolower((string)$s), ['á'=>'a','é'=>'e','í'=>'i','ó'=>'o','ú'=>'u','ü'=>'u','ñ'=>'n','ç'=>'c','à'=>'a','è'=>'e','ò'=>'o']); $s = trim(preg_replace('/[^a-z0-9]+/', '-', $s), '-'); return substr($s ?: 'reto', 0, 40) . '-' . substr(bin2hex(random_bytes(3)), 0, 4); }
 function txt($s, $n) { return mb_substr(trim(preg_replace('/\s+/u', ' ', (string)$s)), 0, $n); }
+
+// ── Telegram: los vídeos de YouTube que la gente pone en el grupo («Switcherino 2») van a la playlist ──
+// Los lee el programa «Switcherino Telegram» en el PC del administrador, con su propia cuenta (sin bots en el grupo),
+// y los manda aquí (tg_ingesta, con la clave de data/telegram.json). También se puede subir el historial exportado.
+// data/telegram.json: { clave, programa: {visto, version, chat}, gente: {tgId: {username, nombre, usuario?}} }
+// data/telegram-log.json: los últimos mensajes con enlace y qué se hizo con cada uno (para revisarlo desde la web).
+// Reglas: el día es el de la fecha del mensaje (hora de Madrid) salvo que el mensaje diga «día 5» (o «#5»);
+// con varios enlaces sin día, el último es el de hoy y los anteriores los de los días de antes (ponerse al día);
+// si alguien manda otro tema para el mismo día, vale el último. Los tráileres y similares no cuentan.
+// Los temas de una playlist en marcha que iban con un apodo (@x) pasan a la cuenta, si ese día no tenía ya uno
+function retosMoverClave($apodo, $to) {
+  if (!is_file(retosFile())) return;
+  $n = normAlias(substr($apodo, 1));
+  retosTx(function (&$d) use ($n, $to) {
+    foreach ($d['playlists'] as $pk => $pl) {
+      if (($pl['estado'] ?? '') !== 'activo') continue;
+      foreach (($pl['aportes'] ?? []) as $dia => $l) foreach ($l as $k => $a) {
+        if ($k === '' || $k[0] !== '@' || normAlias(substr($k, 1)) !== $n) continue;
+        if (!isset($l[$to])) $d['playlists'][$pk]['aportes'][$dia][$to] = $a;
+        unset($d['playlists'][$pk]['aportes'][$dia][$k]);
+      }
+    }
+  });
+}
+function tgFile() { global $DIR; return "$DIR/telegram.json"; }
+function tgCfg() { return readJson(tgFile(), []); }
+// Enlaces de YouTube de un texto, en orden: [{id, url, antes}] («antes» = el texto desde el enlace anterior)
+function tgEnlaces($text) {
+  $res = [];
+  if (!preg_match_all('~(?:https?://)?(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be|youtube-nocookie\.com)/[^\s<>"\'\)\]]+~iu', (string)$text, $m, PREG_OFFSET_CAPTURE)) return $res;
+  $pos = 0;
+  foreach ($m[0] as [$url, $off]) {
+    $id = ytId(rtrim($url, '.,;!?'));
+    if ($id) $res[] = ['id' => $id, 'url' => rtrim($url, '.,;!?'), 'antes' => substr($text, $pos, $off - $pos), 'despues' => ''];
+    $pos = $off + strlen($url);
+  }
+  if ($res) $res[count($res) - 1]['despues'] = substr($text, $pos);
+  return $res;
+}
+// «día 5», «dia 5», «#5», «d5» → 5
+function tgDiaDicho($s) {
+  if (preg_match_all('~(?:\bd[ií]a\s*n?º?\s*|#)(\d{1,2})\b~iu', (string)$s, $m)) return (int)end($m[1]);
+  return 0;
+}
+function tgNota($s) {
+  $s = preg_replace('~(?:https?://)?(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be|youtube-nocookie\.com)/\S+~iu', ' ', (string)$s);
+  $s = preg_replace('~(?:\bd[ií]a\s*n?º?\s*|#)\d{1,2}\b\s*[:.\-–—)]?~iu', ' ', $s);
+  return txt(trim($s, " \t\n\r-–—:|·"), 200);
+}
+// Día de la playlist en una fecha (Y-m-d de Madrid): 1…n, 0 fuera
+function diaEnFecha($pl, $ymd) {
+  if (empty($pl['inicio'])) return 0;
+  $tz = new DateTimeZone('Europe/Madrid');
+  $ini = DateTime::createFromFormat('!Y-m-d', $pl['inicio'], $tz); $f = DateTime::createFromFormat('!Y-m-d', $ymd, $tz);
+  if (!$ini || !$f) return 0;
+  $d = (int)$ini->diff($f)->format('%r%a') + 1;
+  return $d >= 1 && $d <= count($pl['dias'] ?? []) ? $d : 0;
+}
+function tgEsTrailer($titulo) {
+  return (bool)preg_match('~\b(tr[aá]iler|teaser|gameplay|reveal|announce(ment)?|anuncio|review|an[aá]lisis|nintendo direct|state of play|showcase|unboxing|speedrun|walkthrough|let\'?s play|reacci[oó]n|reaction)\b~iu', (string)$titulo);
+}
+// Quién es en GameVault una persona de Telegram → clave de los retos
+function tgClave($tgId, $username, $nombre, $alias) {
+  $g = tgCfg()['gente'][(string)$tgId] ?? [];
+  if (!empty($g['usuario'])) return $g['usuario'];
+  $all = users(); $pend = pendings();
+  foreach ([$username, $nombre] as $c) {
+    $n = normAlias($c); if ($n === '') continue;
+    $to = $alias[$n] ?? null;
+    if ($to && (isset($all[$to]) || isset($pend[$to]))) return $to;
+    if (isset($all[$n])) return $n;
+  }
+  return '@' . txt($username !== '' ? $username : ($nombre !== '' ? $nombre : "tg$tgId"), 30);
+}
+function tgLog($entradas) {
+  global $DIR;
+  if (!$entradas) return;
+  jsonTx("$DIR/telegram-log.json", function (&$l) use ($entradas) { foreach ($entradas as $e) $l[] = $e; $l = array_slice($l, -150); });
+}
+// Mete una tanda de mensajes (del programa del PC o de un historial exportado), del más viejo al más nuevo
+function tgMeterMensajes($ms, $origen) {
+  usort($ms, function ($x, $y) { return ((int)($x['unix'] ?? 0)) <=> ((int)($y['unix'] ?? 0)); });
+  $todo = []; $cuenta = ['puesto' => 0, 'cambiado' => 0, 'ya' => 0, 'no' => 0, 'fuera' => 0];
+  foreach ($ms as $m) {
+    if (!is_array($m) || empty($m['unix'])) continue;
+    $m['text'] = mb_substr((string)($m['text'] ?? ''), 0, 4000);
+    $m['tgId'] = preg_replace('/\D/', '', (string)($m['tgId'] ?? ''));
+    if ($m['tgId'] !== '') jsonTx(tgFile(), function (&$c) use (&$m) {
+      $id = $m['tgId']; $c['gente'][$id] = ($c['gente'][$id] ?? []);
+      if (($m['username'] ?? '') !== '') $c['gente'][$id]['username'] = txt($m['username'], 40); else $m['username'] = (string)($c['gente'][$id]['username'] ?? '');
+      if (($m['nombre'] ?? '') !== '') $c['gente'][$id]['nombre'] = txt($m['nombre'], 60);
+    });
+    $r = tgProcesar($m, $origen);
+    foreach ($r as $x) { $cuenta[$x['hecho']] = ($cuenta[$x['hecho']] ?? 0) + 1; if ($x['hecho'] !== 'fuera') $todo[] = $x; }
+  }
+  tgLog($todo);
+  return ['ok' => true, 'cuenta' => $cuenta, 'detalle' => array_slice(array_reverse($todo), 0, 200)];
+}
+// Mete los enlaces de un mensaje. $m = {msgId, tgId, username, nombre, unix, editado?, text}. Devuelve lo que hizo con cada enlace.
+function tgProcesar($m, $origen = 'telegram') {
+  $links = tgEnlaces($m['text'] ?? '');
+  if (!$links) return [];
+  $ymd = (new DateTime('@' . (int)$m['unix']))->setTimezone(new DateTimeZone('Europe/Madrid'))->format('Y-m-d');
+  $cuando = (int)($m['editado'] ?? 0) ?: (int)$m['unix'];
+  $d0 = retosData();
+  $pl = null; $hoyDia = 0;
+  foreach ($d0['playlists'] as $p) if (($p['estado'] ?? '') === 'activo' && ($h = diaEnFecha($p, $ymd))) { $pl = $p; $hoyDia = $h; break; }
+  $quien = trim(($m['username'] ?? '') !== '' ? '@' . $m['username'] : (string)($m['nombre'] ?? ''));
+  $base = ['msg' => $m['msgId'] ?? null, 'de' => $quien, 'fecha' => date('c', (int)$m['unix']), 'origen' => $origen];
+  if (!$pl) { $r = []; foreach ($links as $l) $r[] = $base + ['yt' => $l['id'], 'hecho' => 'fuera', 'motivo' => 'Ese día no hay ninguna playlist en marcha']; return $r; }
+  $key = tgClave($m['tgId'], (string)($m['username'] ?? ''), (string)($m['nombre'] ?? ''), $d0['alias']);
+  // a qué día va cada enlace
+  $n = count($links); $dias = [];
+  $dichoTodo = $n === 1 ? tgDiaDicho(($m['text'] ?? '')) : 0;
+  foreach ($links as $k => $l) {
+    $dicho = $n === 1 ? $dichoTodo : tgDiaDicho($l['antes']);
+    // un «día N» que aún no ha llegado no es el del reto (p. ej. «el día 25 sale…»): se ignora
+    $dias[$k] = $dicho >= 1 && $dicho <= $hoyDia ? $dicho : max(1, $hoyDia - ($n - 1 - $k));
+  }
+  $res = [];
+  foreach ($links as $k => $l) {
+    $dia = $dias[$k]; $e = $base + ['yt' => $l['id'], 'dia' => $dia, 'quien' => $key, 'pid' => $pl['id']];
+    if ($dia > $hoyDia) { $res[] = $e + ['hecho' => 'no', 'motivo' => "El día $dia aún no ha llegado"]; continue; }
+    if ($dia < 1 || $dia > count($pl['dias'])) { $res[] = $e + ['hecho' => 'no', 'motivo' => 'Ese día no existe']; continue; }
+    // el mismo vídeo ese día ya está puesto con otra clave (p. ej. lo metió el administrador a mano):
+    // es esa persona, y se aprende para sus siguientes mensajes
+    // (solo si no se sabe quién es: dos personas con cuenta pueden elegir el mismo tema)
+    $otro = null;
+    // (y solo contra uno puesto a mano —no desde Telegram— de alguien que aún no está unido a otra persona de Telegram)
+    if ($key[0] === '@') {
+      $unidos = []; foreach ((tgCfg()['gente'] ?? []) as $gid => $g) if (!empty($g['usuario']) && (string)$gid !== (string)($m['tgId'] ?? '')) $unidos[$g['usuario']] = true;
+      foreach (($d0['playlists'][$pl['id']]['aportes'][$dia] ?? []) as $k2 => $a2)
+        if (($a2['yt'] ?? '') === $l['id'] && (string)$k2 !== $key && ($a2['via'] ?? '') !== 'telegram' && empty($unidos[(string)$k2])) $otro = (string)$k2;
+    }
+    if ($otro !== null) {
+      if ($otro[0] !== '@' && ($m['tgId'] ?? '') !== '') {
+        jsonTx(tgFile(), function (&$c) use ($m, $otro) { $id = (string)$m['tgId']; if (empty($c['gente'][$id]['usuario'])) $c['gente'][$id]['usuario'] = $otro; });
+        $key = $otro;
+      }
+      $res[] = $e + ['hecho' => 'ya', 'quien' => $otro, 'titulo' => $d0['playlists'][$pl['id']]['aportes'][$dia][$otro]['titulo'] ?? '']; continue;
+    }
+    $ya = $d0['playlists'][$pl['id']]['aportes'][$dia][$key] ?? null;
+    if ($ya && ($ya['yt'] ?? '') === $l['id']) { $res[] = $e + ['hecho' => 'ya', 'titulo' => $ya['titulo'] ?? '']; continue; }
+    if ($ya && strtotime($ya['fecha'] ?? '') > $cuando) { $res[] = $e + ['hecho' => 'no', 'motivo' => 'Ya tenía uno puesto más tarde', 'titulo' => '']; continue; }
+    $info = ytTitulo($l['id']);
+    if ($info && tgEsTrailer($info['titulo'])) { $res[] = $e + ['hecho' => 'no', 'motivo' => 'Parece un tráiler, no un tema', 'titulo' => $info['titulo']]; continue; }
+    $nota = $n === 1 ? tgNota($m['text'] ?? '') : tgNota($l['antes'] . ($k === $n - 1 ? ' ' . $l['despues'] : ''));
+    $ok = retosTx(function (&$d) use ($pl, $dia, $key, $l, $info, $nota, $cuando, $m) {
+      if (!isset($d['playlists'][$pl['id']])) return null;
+      $p = &$d['playlists'][$pl['id']];
+      $prev = $p['aportes'][$dia][$key] ?? null;
+      if ($prev && strtotime($prev['fecha'] ?? '') > $cuando) return null;
+      $p['aportes'][$dia][$key] = ['yt' => $l['id'], 'url' => mb_substr($l['url'], 0, 300), 'titulo' => $info['titulo'] ?? '', 'canal' => $info['canal'] ?? '',
+        'nota' => $nota, 'fecha' => date('c', $cuando), 'via' => 'telegram', 'tgMsg' => $m['msgId'] ?? null];
+      return $prev ?: true;
+    });
+    if (!$ok) { $res[] = $e + ['hecho' => 'no', 'motivo' => 'Ya tenía uno puesto más tarde']; continue; }
+    if ($key[0] !== '@' && $dia === diaReto($pl)) leerAvisoClave($key, "pl:{$pl['id']}:$dia");
+    $res[] = $e + ['hecho' => is_array($ok) ? 'cambiado' : 'puesto', 'titulo' => $info['titulo'] ?? '', 'antes' => is_array($ok) ? ($ok['titulo'] ?? $ok['yt'] ?? '') : null];
+  }
+  return $res;
+}
+
 
 // ── Sesión (web) o token (apps) ────────────────────────────────────────────────
 $ME = null; $VIA = null;
@@ -936,12 +1100,53 @@ switch ($action) {
     retosTx(function (&$d) use ($b, $k) { unset($d[$k][(string)($b['id'] ?? '')]); });
     out(['ok' => true]);
 
+  case 'tg_estado': // GET (admin) → si el programa del PC está mandando, lo último que ha hecho y quién es quién
+    $u = requireUser(); if (!isAdmin($u)) out(['error' => 'Solo para administradores'], 403);
+    $c = tgCfg(); $res = ['programa' => $c['programa'] ?? null, 'hayClave' => !empty($c['clave'])];
+    $d = retosData(); $gente = [];
+    foreach (($c['gente'] ?? []) as $id => $g) $gente[] = ['tgId' => (string)$id, 'username' => $g['username'] ?? '', 'nombre' => $g['nombre'] ?? '',
+      'fijo' => $g['usuario'] ?? null, 'quien' => quienRetos(tgClave($id, $g['username'] ?? '', $g['nombre'] ?? '', $d['alias']), $d['alias'])];
+    $res['gente'] = $gente;
+    $res['log'] = array_reverse(array_slice(readJson("$DIR/telegram-log.json", []), -60));
+    out($res);
+
+  case 'tg_persona': // POST (admin) {tgId, user} — esta persona de Telegram es tal cuenta (user vacío = automático por su @)
+    $u = requireUser(); if (!isAdmin($u)) out(['error' => 'Solo para administradores'], 403);
+    $b = body(); $id = (string)($b['tgId'] ?? ''); $to = (string)($b['user'] ?? '');
+    if ($to !== '' && !isset(users()[$to]) && !isPendingId($to)) out(['error' => 'Esa persona no existe'], 400);
+    $antes = null;
+    jsonTx(tgFile(), function (&$c) use ($id, $to, &$antes) {
+      if (!isset($c['gente'][$id])) return;
+      $g = $c['gente'][$id]; $antes = '@' . txt(($g['username'] ?? '') !== '' ? $g['username'] : (($g['nombre'] ?? '') !== '' ? $g['nombre'] : "tg$id"), 30);
+      if ($to === '') unset($c['gente'][$id]['usuario']); else $c['gente'][$id]['usuario'] = $to;
+    });
+    if ($antes && $to !== '') retosMoverClave($antes, $to);
+    out(['ok' => true]);
+
+  case 'tg_importar': // POST (admin) {mensajes:[{id, tgId, username?, nombre, unix, editado?, text}]} — lo exportado del chat con Telegram Desktop
+    $u = requireUser(); if (!isAdmin($u)) out(['error' => 'Solo para administradores'], 403);
+    $b = body(); $ms = (array)($b['mensajes'] ?? []);
+    if (count($ms) > 20000) out(['error' => 'Demasiados mensajes'], 400);
+    @set_time_limit(600);
+    if (is_file(retosFile())) @copy(retosFile(), retosFile() . '.antes-telegram');
+    out(tgMeterMensajes($ms, 'importado'));
+
+  case 'tg_ingesta': // POST {mensajes:[…], chat?, version?} con la cabecera X-GV-Ingesta: lo manda el programa del PC
+    $c = tgCfg();
+    if (empty($c['clave']) || !hash_equals($c['clave'], (string)($_SERVER['HTTP_X_GV_INGESTA'] ?? ''))) out(['error' => 'Clave no válida'], 403);
+    $b = body(); $ms = (array)($b['mensajes'] ?? []);
+    if (count($ms) > 2000) out(['error' => 'Demasiados mensajes'], 400);
+    @set_time_limit(300);
+    jsonTx(tgFile(), function (&$cc) use ($b) { $cc['programa'] = ['visto' => date('c'), 'version' => txt($b['version'] ?? '', 20), 'chat' => txt($b['chat'] ?? '', 80)]; });
+    out(tgMeterMensajes($ms, 'telegram'));
+
   case 'reto_alias': // POST (admin) {alias, user} — «mario64» es tal usuario (user vacío = nadie)
     $u = requireUser(); if (!isAdmin($u)) out(['error' => 'Solo para administradores'], 403);
     $b = body(); $a = normAlias($b['alias'] ?? ''); $to = (string)($b['user'] ?? '');
     if ($a === '') out(['error' => 'Falta el apodo'], 400);
     if ($to !== '' && !isset(users()[$to]) && !isPendingId($to)) out(['error' => 'Esa persona no existe'], 400);
     retosTx(function (&$d) use ($a, $to) { if ($to === '') unset($d['alias'][$a]); else $d['alias'][$a] = $to; });
+    if ($to !== '') retosMoverClave('@' . $a, $to);
     out(['ok' => true]);
 
   default:

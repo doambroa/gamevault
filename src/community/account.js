@@ -509,6 +509,9 @@ export const votarPorra   = (id, cat, nom, para) => call('porra_voto', { method:
 export const ganadorPorra = (id, cat, nom) => call('porra_ganador', { method: 'POST', body: { id, cat, nom } });
 export const borrarReto   = (tipo, id) => call('reto_borrar', { method: 'POST', body: { tipo, id } });
 export const aliasReto    = (alias, user) => call('reto_alias', { method: 'POST', body: { alias, user } });
+export const tgEstado     = () => call('tg_estado');
+export const tgPersona    = (tgId, user) => call('tg_persona', { method: 'POST', body: { tgId, user } });
+export const tgImportar   = (mensajes) => call('tg_importar', { method: 'POST', body: { mensajes } });
 
 // ── Bienvenida con juegos ya apuntados (tabla de préstamos y Créditos Finales) ──
 export const misCreditos = () => call('mis_creditos');

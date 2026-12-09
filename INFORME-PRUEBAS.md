@@ -1,5 +1,16 @@
 # GameVault — Informe de pruebas y errores corregidos
 
+## Versión 2.5.4 (09-12-2026)
+
+Unitarias 46/46 · escritorio 45/45 · comunidad 43/43 · borrar 6/6 · retos 28/28 · Telegram 17/17 (nueva) · Android 16/16 · iPhone 9/9 · accesorios 8/8.
+
+Probado (Telegram): clave obligatoria; día por fecha, «día N», varios enlaces, el último gana, mensajes editados, uno viejo no pisa uno nuevo, sin duplicados; tráileres fuera; apodos unidos; reconocer a alguien sin @ por el tema que el administrador le puso a mano; el programa del PC con un Telegram simulado (solo desde las 00:00 del primer día, enlaces escondidos, sin bots, solo lo nuevo en cada vuelta, sin perder nada si la web no responde); pantalla del administrador, unir personas e importar el historial dos veces sin duplicar.
+
+Errores encontrados y corregidos:
+1. Si dos personas elegían el mismo tema el mismo día, la segunda podía tomarse por la primera. Ahora solo se reconoce a alguien por su tema cuando ese tema lo puso el administrador a mano.
+2. El programa del PC trae pocos idiomas dentro y las fechas salían en formato americano: el «desde hoy a las 00:00» habría fallado. Ahora calcula la fecha de Madrid sin depender del idioma.
+3. Pruebas: unas imágenes inventadas de la prueba de escritorio daban un 404 en la consola; se ignoran.
+
 ## Versión 2.5.2 (05-12-2026)
 
 Unitarias 46/46 · escritorio 45/45 (1 nueva) · comunidad 43/43 · borrar 6/6 · retos 28/28 · Android 16/16 · iPhone 9/9 · accesorios 8/8.
