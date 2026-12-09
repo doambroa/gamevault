@@ -21,30 +21,7 @@ jobs:
         run: dist\SwitcherinoTelegram.exe --probar
         shell: cmd
       - name: La ventana de la primera vez se queda abierta y va pidiendo los datos
-        shell: pwsh
-        run: |
-          $env:LOCALAPPDATA = "$env:RUNNER_TEMP\lad"; New-Item -ItemType Directory -Force $env:LOCALAPPDATA | Out-Null
-          $si = New-Object System.Diagnostics.ProcessStartInfo
-          $si.FileName = (Resolve-Path "dist\SwitcherinoTelegram.exe").Path
-          $si.RedirectStandardInput = $true; $si.RedirectStandardOutput = $true; $si.UseShellExecute = $false
-          $si.StandardOutputEncoding = [System.Text.Encoding]::UTF8
-          $p = [System.Diagnostics.Process]::Start($si)
-          $out = New-Object System.Text.StringBuilder
-          $null = Register-ObjectEvent -InputObject $p -EventName OutputDataReceived -Action { if ($EventArgs.Data) { [void]$Event.MessageData.AppendLine($EventArgs.Data) } } -MessageData $out
-          $p.BeginOutputReadLine()
-          Start-Sleep -Seconds 6
-          $p.StandardInput.WriteLine("12345")
-          Start-Sleep -Seconds 4
-          $p.StandardInput.WriteLine("corto")
-          Start-Sleep -Seconds 4
-          $vivo = -not $p.HasExited
-          if ($vivo) { $p.Kill() }
-          Start-Sleep -Seconds 1
-          $t = $out.ToString(); $t
-          if (-not $vivo) { Write-Error "Se ha cerrado solo (código $($p.ExitCode))"; exit 1 }
-          if ($t -notmatch "api_hash") { Write-Error "No llega a pedir el api_hash"; exit 1 }
-          if ($t -notmatch "Son 32") { Write-Error "No avisa de un api_hash mal copiado"; exit 1 }
-          if (Test-Path "dist\SwitcherinoTelegram-error.txt") { Get-Content "dist\SwitcherinoTelegram-error.txt"; exit 1 }
+        run: node prueba-ventana.js dist/SwitcherinoTelegram.exe
       - name: Sin configurar, el modo oculto sale con aviso (no revienta)
         shell: pwsh
         run: |
