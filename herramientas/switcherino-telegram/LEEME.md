@@ -11,4 +11,6 @@ cada mensaje con un enlace de YouTube. La web lo pone en la playlist en marcha, 
 - Abriéndolo otra vez con doble clic: estado, lo último que ha hecho, reiniciar, volver a entrar o desinstalar.
 - Todo lo suyo queda en `%LOCALAPPDATA%\SwitcherinoTelegram` (la sesión de Telegram incluida: no la compartas).
 
-Construir el .exe: `npm i && npx @yao-pkg/pkg . --targets node22-win-x64 --output dist/SwitcherinoTelegram.exe`
+Construir el .exe: en Windows, `npm i && npx @yao-pkg/pkg . --targets node22-win-x64 --output dist/SwitcherinoTelegram.exe`. Hay que compilarlo en Windows (desde Linux sale un .exe que se cierra nada más abrirlo); GitHub Actions lo hace y lo prueba solo (`.github/workflows/switcherino-telegram.yml`, el .exe queda en «Artifacts»).
+
+Si algo falla al arrancar, la ventana no se cierra: enseña el error y lo apunta en `SwitcherinoTelegram-error.txt`, junto al programa.
