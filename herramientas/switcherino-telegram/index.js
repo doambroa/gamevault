@@ -252,14 +252,16 @@ async function ventana() {
   }
 }
 
-if (require.main === module && process.argv.includes('--probar')) {
-  // comprobación del empaquetado: que Telegram carga
-  const t = cargarTelegram(); console.log(typeof t.TelegramClient === 'function' && typeof t.sessions.StringSession === 'function' ? 'OK ' + VERSION : 'MAL', horaMadrid(), new Date(inicioHoyMadrid() * 1000).toISOString()); process.exit(0);
-} else if (require.main === module) {
+function principal() {
+  if (process.argv.includes('--probar')) {
+    // comprobación del empaquetado: que Telegram carga
+    const t = cargarTelegram(); console.log(typeof t.TelegramClient === 'function' && typeof t.sessions.StringSession === 'function' ? 'OK ' + VERSION : 'MAL', horaMadrid(), new Date(inicioHoyMadrid() * 1000).toISOString()); process.exit(0);
+  }
   (SERVICIO ? servicio() : ventana()).catch(async e => {
     log('✘ ' + (e.errorMessage || e.message));
     if (!SERVICIO) { console.log('\n  Algo ha fallado: ' + (e.errorMessage || e.message)); await preguntar('  Pulsa Intro para cerrar. '); }
     process.exit(1);
   });
 }
-module.exports = { servicio, claveWeb, buscarGrupo, _ponerTelegram: t => { TG = t; }, CFG };
+if (require.main === module) principal();
+module.exports = { servicio, claveWeb, buscarGrupo, principal, _ponerTelegram: t => { TG = t; }, CFG };

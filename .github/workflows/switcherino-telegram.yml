@@ -1,0 +1,44 @@
+# Compila y prueba SwitcherinoTelegram.exe en Windows de verdad (el .exe se descarga de «Artifacts»)
+name: Switcherino Telegram (Windows)
+on:
+  workflow_dispatch:
+  push:
+    paths: ['herramientas/switcherino-telegram/**', '.github/workflows/switcherino-telegram.yml']
+jobs:
+  exe:
+    runs-on: windows-latest
+    defaults: { run: { working-directory: herramientas/switcherino-telegram } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - name: Con node, sin empaquetar
+        run: node arranque.js --probar
+      - name: Empaquetar
+        run: npx -y @yao-pkg/pkg@6 . --targets node22-win-x64 --output dist/SwitcherinoTelegram.exe
+      - name: El .exe arranca y carga Telegram
+        run: dist\SwitcherinoTelegram.exe --probar
+        shell: cmd
+      - name: La ventana de la primera vez se queda abierta pidiendo el api_id
+        shell: pwsh
+        run: |
+          $env:LOCALAPPDATA = "$env:RUNNER_TEMP\lad"; New-Item -ItemType Directory -Force $env:LOCALAPPDATA | Out-Null
+          $p = Start-Process -FilePath "dist\SwitcherinoTelegram.exe" -RedirectStandardOutput "$env:RUNNER_TEMP\out.txt" -RedirectStandardError "$env:RUNNER_TEMP\err.txt" -PassThru -NoNewWindow
+          Start-Sleep -Seconds 12
+          $vivo = -not $p.HasExited
+          Get-Content "$env:RUNNER_TEMP\out.txt", "$env:RUNNER_TEMP\err.txt" -ErrorAction SilentlyContinue
+          if ($vivo) { Stop-Process -Id $p.Id -Force }
+          if (-not $vivo) { Write-Error "Se ha cerrado solo (código $($p.ExitCode))"; exit 1 }
+          if (-not (Select-String -Path "$env:RUNNER_TEMP\out.txt" -Pattern "api_id" -Quiet)) { Write-Error "No pide el api_id"; exit 1 }
+      - name: Sin configurar, el modo oculto sale con aviso (no revienta)
+        shell: pwsh
+        run: |
+          $env:LOCALAPPDATA = "$env:RUNNER_TEMP\lad2"
+          & dist\SwitcherinoTelegram.exe --servicio; "código $LASTEXITCODE"
+          Get-Content "$env:LOCALAPPDATA\SwitcherinoTelegram\registro.txt"
+          if (-not (Select-String -Path "$env:LOCALAPPDATA\SwitcherinoTelegram\registro.txt" -Pattern "Sin configurar" -Quiet)) { exit 1 }
+          exit 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: SwitcherinoTelegram, path: herramientas/switcherino-telegram/dist/SwitcherinoTelegram.exe, if-no-files-found: ignore }

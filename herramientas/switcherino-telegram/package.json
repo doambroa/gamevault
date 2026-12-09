@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Lee el grupo de Telegram con tu cuenta y manda los vídeos de YouTube a la playlist de GameVault",
   "main": "index.js",
-  "bin": "index.js",
+  "bin": "arranque.js",
   "license": "Unlicense",
   "private": true,
   "dependencies": { "telegram": "^2.26.22" },
