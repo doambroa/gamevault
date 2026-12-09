@@ -37,7 +37,7 @@ Las bases de datos de versiones anteriores se actualizan solas al abrir la 1.8 (
 ## Novedades de la 2.5.4
 
 - **Retos → Playlist con Telegram**: los vídeos de YouTube que la gente pone en el grupo de Telegram entran solos en la playlist en marcha, en su día y a nombre de quien los puso. Los lee el programa **Switcherino Telegram** (`herramientas/switcherino-telegram`) en el PC del servidor, con la cuenta de Telegram del administrador: no hace falta meter ningún bot en el grupo.
-  - Día: el de la fecha del mensaje; «día 3» o «#3» lo manda a ese día; con varios enlaces sin día, el último es el de hoy y los otros los de los días anteriores. Si alguien manda otro para el mismo día, vale el último (también si edita el mensaje). Los tráileres, gameplays y Directs no cuentan.
+  - Día: solo el de hoy; nunca toca los días anteriores (un mensaje de otro día, p. ej. con el PC apagado, solo rellena ese día si estaba vacío). Con varios enlaces vale el último; el mismo vídeo repetido (o su vista previa) cuenta una vez. Si alguien manda otro el mismo día, vale el último (también si edita el mensaje). Los tráileres, gameplays y Directs no cuentan.
   - Persona: su @ de Telegram si coincide con su usuario o con un apodo ya unido; si no, sale con su @ y en «Telegram → Quién es quién» se une a su cuenta (sus temas pasan a ella).
   - El administrador ve en la playlist el botón **Telegram**: si el programa está leyendo, los últimos enlaces y qué se hizo con cada uno, y puede subir un historial exportado de Telegram Desktop (result.json) por si el programa estuvo parado.
   - Los temas que vienen del grupo llevan la etiqueta «Telegram».

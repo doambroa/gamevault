@@ -83,10 +83,11 @@ const DANI = { id: 1005, username: 'soiber', nombre: 'Daniel' };
     assert(r.j?.cuenta?.puesto === 1, JSON.stringify(r.j));
   });
 
-  await check('Apodo unido (@MarioRojo → daisy86) y «día 2» lleva al día 2', async () => {
+  await check('Apodo unido (@MarioRojo → daisy86); aunque diga «día 2», va al día de hoy y el día 2 no se toca', async () => {
     await tg(MARIO, 'día 2: https://youtu.be/YYYYYYYYYY1 que se me pasó');
-    assert(aportes(2).daisy86?.yt === 'YYYYYYYYYY1', JSON.stringify(aportes(2)));
-    assert(aportes(2).daisy86.nota === 'que se me pasó', 'nota: ' + aportes(2).daisy86.nota);
+    assert(aportes(3).daisy86?.yt === 'YYYYYYYYYY1', JSON.stringify(aportes(3)));
+    assert(!aportes(2).daisy86, 'el día 2 no se toca: ' + JSON.stringify(aportes(2)));
+    assert(aportes(3).daisy86.nota === 'que se me pasó', 'nota: ' + aportes(3).daisy86.nota);
   });
 
   await check('«el día 25 sale…» no manda el tema a un día que no ha llegado: va a hoy', async () => {
@@ -100,10 +101,27 @@ const DANI = { id: 1005, username: 'soiber', nombre: 'Daniel' };
     assert(r.j?.cuenta?.no === 1, JSON.stringify(r.j?.cuenta));
   });
 
-  await check('Sin cuenta: sale con su @ de Telegram; con dos enlaces sin día, el último hoy y el otro ayer', async () => {
+  await check('Sin cuenta: sale con su @ de Telegram; con dos enlaces, solo el último y solo hoy', async () => {
     await tg(LUIGI, 'me pongo al día https://youtu.be/YYYYYYYYYY2 y el de hoy https://youtu.be/YYYYYYYYYY1');
     assert(aportes(3)['@luigi_verde']?.yt === 'YYYYYYYYYY1', JSON.stringify(aportes(3)));
-    assert(aportes(2)['@luigi_verde']?.yt === 'YYYYYYYYYY2', JSON.stringify(aportes(2)));
+    assert(!aportes(2)['@luigi_verde'] && !aportes(1)['@luigi_verde'], 'otros días no se tocan');
+  });
+
+  await check('El mismo vídeo dos veces en un mensaje (youtu.be y youtube.com, o su vista previa) solo va a hoy: el día 1 no se toca', async () => {
+    const d1 = JSON.stringify(aportes(1).soiber);
+    await tg(DANI, 'Mi tema https://youtu.be/YYYYYYYYYY2?si=abc https://www.youtube.com/watch?v=YYYYYYYYYY2');
+    assert(aportes(3).soiber?.yt === 'YYYYYYYYYY2', JSON.stringify(aportes(3).soiber));
+    assert(JSON.stringify(aportes(1).soiber) === d1, 'el día 1 ha cambiado: ' + JSON.stringify(aportes(1).soiber));
+    assert(!aportes(2).soiber, 'el día 2 ha cambiado');
+  });
+
+  await check('Un mensaje que no es de hoy solo rellena su día si estaba vacío; si ya tenía tema, no lo toca', async () => {
+    await tg(DANI, 'https://youtu.be/XXXXXXXXXX1', { unix: unixDia(-2, 18) });
+    assert(aportes(1).soiber?.yt === 'AAAAAAAAAA1', 'el día 1 tenía tema y ha cambiado');
+    await tg(DANI, 'https://youtu.be/XXXXXXXXXX1', { unix: unixDia(-1, 18) });
+    assert(aportes(2).soiber?.yt === 'XXXXXXXXXX1', 'el día 2 estaba vacío y debería rellenarse');
+    await tg(DANI, 'otro https://youtu.be/ZZZZZZZZZZ1', { unix: unixDia(-1, 19) });
+    assert(aportes(2).soiber?.yt === 'XXXXXXXXXX1', 'y una vez puesto, ya no se toca');
   });
 
   await check('Si manda otro para el mismo día, vale el último; un mensaje editado también cuenta', async () => {
@@ -171,17 +189,17 @@ const DANI = { id: 1005, username: 'soiber', nombre: 'Daniel' };
     const c = cfgPc();
     assert(c.ultimoId === 903 && c.chatNombre === 'Switcherino 2', JSON.stringify({ u: c.ultimoId, n: c.chatNombre }));
     const t = JSON.parse(fs.readFileSync(path.join(DATA, 'telegram.json'), 'utf8'));
-    assert(t.programa?.chat === 'Switcherino 2' && t.programa.version === '1.0.0', JSON.stringify(t.programa));
+    assert(t.programa?.chat === 'Switcherino 2' && t.programa.version === '1.0.1', JSON.stringify(t.programa));
   });
 
   await check('Programa del PC: la vuelta siguiente solo manda lo nuevo, y un mensaje editado vuelve a mandarse', async () => {
     const antes = fs.readFileSync(path.join(DATA, 'telegram-log.json'), 'utf8').length;
-    MSGS.push({ id: 904, date: unixDia(0, 0) + 240, message: 'día 2 https://youtu.be/YYYYYYYYYY2', sender: PEACH, senderId: 2001 });
+    MSGS.push({ id: 904, date: unixDia(0, 0) + 240, message: 'día 2 https://youtu.be/YYYYYYYYYY2', media: { webpage: { url: 'https://www.youtube.com/watch?v=YYYYYYYYYY2' } }, sender: PEACH, senderId: 2001 });
     MSGS[2] = { ...MSGS[2], editDate: unixDia(0, 0) + 300, message: 'cambio', entities: [{ className: 'MessageEntityTextUrl', url: 'https://youtu.be/ZZZZZZZZZZ1' }] };
     const st = await prog.servicio();
     assert(st.ok, 'error: ' + st.error);
-    assert(aportes(2)['@peach_99']?.yt === 'YYYYYYYYYY2', 'día 2');
-    assert(aportes(3)['@peach_99']?.yt === 'ZZZZZZZZZZ1', 'editado: ' + aportes(3)['@peach_99']?.yt);
+    assert(!aportes(2)['@peach_99'], 'el día 2 no se toca (ni con «día 2» ni con la vista previa)');
+    assert(aportes(3)['@peach_99']?.yt === 'ZZZZZZZZZZ1', 'editado (lo último): ' + aportes(3)['@peach_99']?.yt);
     const log = JSON.parse(fs.readFileSync(path.join(DATA, 'telegram-log.json'), 'utf8'));
     assert(log.filter(l => l.yt === 'XXXXXXXXXX1' && /peach/i.test(l.de)).length === 1, 'el 902 original no se repite');
     assert(cfgPc().ultimoId === 904, 'ultimoId');
@@ -234,9 +252,8 @@ const DANI = { id: 1005, username: 'soiber', nombre: 'Daniel' };
     await row.locator('select').selectOption('yoshi');
     await page.waitForTimeout(1500);
     assert(aportes(3).yoshi?.yt === 'YYYYYYYYYY1' && !aportes(3)['@luigi_verde'], JSON.stringify(Object.keys(aportes(3))));
-    assert(aportes(2).yoshi?.yt === 'YYYYYYYYYY2', 'día 2');
-    await tg(LUIGI, 'día 1 https://youtu.be/ZZZZZZZZZZ1');
-    assert(aportes(1).yoshi?.yt === 'ZZZZZZZZZZ1', 'los siguientes van ya a su cuenta');
+    await tg(LUIGI, 'https://youtu.be/ZZZZZZZZZZ1');
+    assert(aportes(3).yoshi?.yt === 'ZZZZZZZZZZ1', 'los siguientes van ya a su cuenta');
   });
 
   await check('Admin: importar el result.json de Telegram Desktop mete lo de antes sin duplicar', async () => {

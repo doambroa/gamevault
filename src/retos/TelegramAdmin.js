@@ -70,7 +70,7 @@ export function TelegramModal({ gente, onClose, recargar }) {
 
           <section className="tg-bloque">
             <h4>Cómo lo entiende</h4>
-            <p className="rt-hint">Cada enlace de YouTube que alguien pone en el grupo va a la playlist en marcha, al día de la fecha del mensaje y con su nombre. Si escribe «día 3» (o «#3») va a ese día. Con varios enlaces en un mensaje sin decir día, el último es el de hoy y los otros los de los días anteriores. Si manda otro para el mismo día, vale el último. Los tráileres, gameplays y Directs no cuentan.</p>
+            <p className="rt-hint">Cada enlace de YouTube que alguien pone en el grupo va a la playlist en marcha, al día de hoy y con su nombre. Nunca toca los días anteriores: si un mensaje es de otro día (por ejemplo, el PC estuvo apagado), solo rellena ese día si estaba vacío. Si alguien manda otro tema el mismo día, vale el último. Los tráileres, gameplays y Directs no cuentan.</p>
           </section>
 
           <section className="tg-bloque">

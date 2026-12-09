@@ -10,7 +10,7 @@ const readline = require('readline');
 const { execFileSync, spawn } = require('child_process');
 const { norm, tieneYoutube, aPayload, inicioHoyMadrid, horaMadrid, mandar } = require('./lib');
 
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 const NOMBRE = 'SwitcherinoTelegram';
 const BASE = path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), '.local/share'), NOMBRE);
 const CFG = path.join(BASE, 'config.json');

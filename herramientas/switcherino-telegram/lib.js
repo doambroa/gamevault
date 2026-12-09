@@ -5,10 +5,10 @@ const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ
 // Texto del mensaje con las URLs de los enlaces escondidos («pincha aquí» → la URL) añadidas al final
 function textoCompleto(m) {
   let t = String(m.message || '');
-  for (const e of m.entities || []) if (e && e.url && (e.className === 'MessageEntityTextUrl' || e.url)) t += ' ' + e.url;
-  // vista previa de un enlace sin URL en el texto (raro, pero pasa al reenviar)
+  for (const e of m.entities || []) if (e && e.className === 'MessageEntityTextUrl' && e.url) t += ' ' + e.url;
+  // la vista previa solo si el texto no trae ya un enlace de YouTube (si no, sería el mismo vídeo contado dos veces)
   const wp = m.media && m.media.webpage;
-  if (wp && wp.url && !t.includes(wp.url)) t += ' ' + wp.url;
+  if (wp && wp.url && !YT.test(t)) t += ' ' + wp.url;
   return t.trim();
 }
 function tieneYoutube(m) { return YT.test(textoCompleto(m)); }
