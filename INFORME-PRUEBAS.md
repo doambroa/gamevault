@@ -1,5 +1,11 @@
 # GameVault — Informe de pruebas y errores corregidos
 
+## Versión 2.5.6 (10-12-2026)
+
+Telegram 20/20 (nuevas: «Día X» lleva a ese día, tres mensajes seguidos a tres días, la etiqueta «Telegram» no se sale de la tarjeta a 1440, 1100, 860 y 390 px) · retos 28/28 · unitarias 46/46.
+
+Errores corregidos: el enlace y su vista previa contaban como dos vídeos y el segundo iba al día anterior; la etiqueta «Telegram» se salía de la tarjeta con nombres largos; se guardaba el comentario de la gente.
+
 ## Versión 2.5.4 (09-12-2026)
 
 Unitarias 46/46 · escritorio 45/45 · comunidad 43/43 · borrar 6/6 · retos 28/28 · Telegram 17/17 (nueva) · Android 16/16 · iPhone 9/9 · accesorios 8/8.

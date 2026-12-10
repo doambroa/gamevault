@@ -322,6 +322,11 @@ function tgEnlaces($text) {
   if ($res) $res[count($res) - 1]['despues'] = substr($text, $pos);
   return $res;
 }
+// «Día 5», «dia 5», «día nº 5», «#5» → 5 (0 si no lo dice)
+function tgDiaDicho($s) {
+  if (preg_match_all('~(?:\bd[ií]a\s*(?:n\.?\s*º?|nº)?\s*|#)(\d{1,2})\b~iu', (string)$s, $m)) return (int)end($m[1]);
+  return 0;
+}
 // Día de la playlist en una fecha (Y-m-d de Madrid): 1…n, 0 fuera
 function diaEnFecha($pl, $ymd) {
   if (empty($pl['inicio'])) return 0;
@@ -384,11 +389,20 @@ function tgProcesar($m, $origen = 'telegram') {
   $base = ['msg' => $m['msgId'] ?? null, 'de' => $quien, 'fecha' => date('c', (int)$m['unix']), 'origen' => $origen];
   if (!$pl) { $r = []; foreach ($links as $l) $r[] = $base + ['yt' => $l['id'], 'hecho' => 'fuera', 'motivo' => 'Ese día no hay ninguna playlist en marcha']; return $r; }
   $key = tgClave($m['tgId'], (string)($m['username'] ?? ''), (string)($m['nombre'] ?? ''), $d0['alias']);
-  // Solo el día de hoy (el de la fecha del mensaje): los demás días no se tocan nunca.
-  // El mismo vídeo repetido (el enlace y su vista previa, youtu.be y youtube.com…) es uno; si hay varios, vale el último.
-  $porId = []; foreach ($links as $l) { unset($porId[$l['id']]); $porId[$l['id']] = $l; }
-  $l = end($porId);
-  $links = [$l]; $n = 1; $dias = [0 => $hoyDia];
+  // A qué día va: si el mensaje dice «Día 2» (o «#2»), a ese día (si ya ha llegado); si no, al día de hoy.
+  // Sin día escrito nunca se tocan los días anteriores. El mismo vídeo repetido (el enlace y su vista previa,
+  // youtu.be y youtube.com…) es uno; de los enlaces sin día escrito solo cuenta el último.
+  $distintos = count(array_unique(array_column($links, 'id')));
+  $elegidos = [];
+  foreach ($links as $k => $l) {
+    $d = $distintos === 1 ? tgDiaDicho($m['text'] ?? '') : (tgDiaDicho($l['antes']) ?: ($k === count($links) - 1 ? tgDiaDicho($l['despues']) : 0));
+    if ($d >= 1 && $d <= $hoyDia) { unset($elegidos[$l['id']]); $elegidos[$l['id']] = [$l, $d, true]; }
+  }
+  $sinDia = null; foreach ($links as $l) if (!isset($elegidos[$l['id']])) $sinDia = $l;
+  if ($sinDia) $elegidos[$sinDia['id']] = [$sinDia, $hoyDia, false];
+  $links = []; $dias = []; $explicito = [];
+  foreach (array_values($elegidos) as $k => [$l, $d, $x]) { $links[$k] = $l; $dias[$k] = $d; $explicito[$k] = $x; }
+  $n = count($links);
   $res = [];
   foreach ($links as $k => $l) {
     $dia = $dias[$k]; $e = $base + ['yt' => $l['id'], 'dia' => $dia, 'quien' => $key, 'pid' => $pl['id']];
@@ -413,7 +427,7 @@ function tgProcesar($m, $origen = 'telegram') {
     }
     $ya = $d0['playlists'][$pl['id']]['aportes'][$dia][$key] ?? null;
     // un mensaje que no es de hoy (el PC estuvo apagado, o alguien edita uno viejo) solo rellena ese día si estaba vacío
-    if ($ya && $dia !== diaReto($pl) && $origen !== 'importado') { $res[] = $e + ['hecho' => 'no', 'motivo' => 'Es de otro día y ese día ya tenía tema: no se toca', 'titulo' => '']; continue; }
+    if ($ya && $dia !== diaReto($pl) && empty($explicito[$k]) && $origen !== 'importado') { $res[] = $e + ['hecho' => 'no', 'motivo' => 'Es de otro día y ese día ya tenía tema: no se toca', 'titulo' => '']; continue; }
     if ($ya && ($ya['yt'] ?? '') === $l['id']) { $res[] = $e + ['hecho' => 'ya', 'titulo' => $ya['titulo'] ?? '']; continue; }
     if ($ya && strtotime($ya['fecha'] ?? '') > $cuando) { $res[] = $e + ['hecho' => 'no', 'motivo' => 'Ya tenía uno puesto más tarde', 'titulo' => '']; continue; }
     $info = ytTitulo($l['id']);

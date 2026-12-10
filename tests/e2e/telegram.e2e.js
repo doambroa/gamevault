@@ -83,11 +83,22 @@ const DANI = { id: 1005, username: 'soiber', nombre: 'Daniel' };
     assert(r.j?.cuenta?.puesto === 1, JSON.stringify(r.j));
   });
 
-  await check('Apodo unido (@MarioRojo → daisy86); aunque diga «día 2», va al día de hoy y el día 2 no se toca', async () => {
-    await tg(MARIO, 'día 2: https://youtu.be/YYYYYYYYYY1 que se me pasó');
-    assert(aportes(3).daisy86?.yt === 'YYYYYYYYYY1', JSON.stringify(aportes(3)));
-    assert(!aportes(2).daisy86, 'el día 2 no se toca: ' + JSON.stringify(aportes(2)));
-    assert(!aportes(3).daisy86.nota, 'sin comentario');
+  await check('Apodo unido (@MarioRojo → daisy86); si dice «Día 2», va al día 2 y hoy no se toca', async () => {
+    await tg(MARIO, 'Día 2: https://youtu.be/YYYYYYYYYY1 que se me pasó');
+    assert(aportes(2).daisy86?.yt === 'YYYYYYYYYY1', JSON.stringify(aportes(2)));
+    assert(!aportes(3).daisy86, 'hoy no se toca: ' + JSON.stringify(aportes(3)));
+    assert(!aportes(2).daisy86.nota, 'sin comentario');
+  });
+
+  await check('Tres mensajes seguidos «Día 1», «Día 2», «Día 3» → cada uno a su día (aunque ya tuviera uno)', async () => {
+    await tg(DANI, 'Día 1 https://youtu.be/ZZZZZZZZZZ1');
+    await tg(DANI, 'DÍA 2 \nhttps://youtu.be/XXXXXXXXXX1');
+    await tg(DANI, 'dia 3 - https://www.youtube.com/watch?v=YYYYYYYYYY1');
+    assert(aportes(1).soiber?.yt === 'ZZZZZZZZZZ1' && aportes(2).soiber?.yt === 'XXXXXXXXXX1' && aportes(3).soiber?.yt === 'YYYYYYYYYY1',
+      JSON.stringify([aportes(1).soiber?.yt, aportes(2).soiber?.yt, aportes(3).soiber?.yt]));
+    await tg(DANI, 'Día 1 https://youtu.be/AAAAAAAAAA1');   // vuelve a dejar el día 1 como estaba para lo siguiente
+    const r = retos(); delete r.playlists.inv.aportes[2].soiber; delete r.playlists.inv.aportes[3].soiber;
+    fs.writeFileSync(path.join(DATA, 'retos.json'), JSON.stringify(r));
   });
 
   await check('«el día 25 sale…» no manda el tema a un día que no ha llegado: va a hoy', async () => {
@@ -198,7 +209,7 @@ const DANI = { id: 1005, username: 'soiber', nombre: 'Daniel' };
     MSGS[2] = { ...MSGS[2], editDate: unixDia(0, 0) + 300, message: 'cambio', entities: [{ className: 'MessageEntityTextUrl', url: 'https://youtu.be/ZZZZZZZZZZ1' }] };
     const st = await prog.servicio();
     assert(st.ok, 'error: ' + st.error);
-    assert(!aportes(2)['@peach_99'], 'el día 2 no se toca (ni con «día 2» ni con la vista previa)');
+    assert(aportes(2)['@peach_99']?.yt === 'YYYYYYYYYY2', '«día 2» lleva al día 2 (y la vista previa no lo duplica)');
     assert(aportes(3)['@peach_99']?.yt === 'ZZZZZZZZZZ1', 'editado (lo último): ' + aportes(3)['@peach_99']?.yt);
     const log = JSON.parse(fs.readFileSync(path.join(DATA, 'telegram-log.json'), 'utf8'));
     assert(log.filter(l => l.yt === 'XXXXXXXXXX1' && /peach/i.test(l.de)).length === 1, 'el 902 original no se repite');
@@ -238,6 +249,13 @@ const DANI = { id: 1005, username: 'soiber', nombre: 'Daniel' };
     await page.goto(URL0 + '#/retos');
     await page.locator('.pl-dia').first().waitFor({ timeout: 20000 });
     assert(await page.locator('.pl-via').count() > 0, 'falta la etiqueta Telegram en los temas');
+    for (const w of [1440, 1100, 860, 390]) {
+      await page.setViewportSize({ width: w, height: 900 }); await page.waitForTimeout(300);
+      const fuera = await page.evaluate(() => [...document.querySelectorAll('.pl-via')].filter(v => { const c = v.closest('.pl-tema').getBoundingClientRect(), r = v.getBoundingClientRect(); return r.right > c.right + 0.5 || r.bottom > c.bottom + 0.5; }).length);
+      if (w === 1100) await page.screenshot({ path: path.join(OUT, '00-tarjetas.png') });
+      assert(fuera === 0, `con ${w}px, ${fuera} etiquetas «Telegram» se salen de la tarjeta`);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.getByRole('button', { name: 'Telegram' }).click();
     await page.locator('.tg-estado').waitFor({ timeout: 20000 });
     const t = await page.locator('.tg').innerText();
