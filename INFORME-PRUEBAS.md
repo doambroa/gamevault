@@ -1,5 +1,9 @@
 # GameVault — Informe de pruebas y errores corregidos
 
+## Versión 2.5.7 (10-12-2026)
+
+Playlist: los días van en su orden (1, 2, 3…), los que ya pasaron se quedan en su sitio y la página baja hasta el día de hoy. Telegram 20/20 (nueva: orden de los días) · retos 28/28.
+
 ## Versión 2.5.6 (10-12-2026)
 
 Telegram 20/20 (nuevas: «Día X» lleva a ese día, tres mensajes seguidos a tres días, la etiqueta «Telegram» no se sale de la tarjeta a 1440, 1100, 860 y 390 px) · retos 28/28 · unitarias 46/46.

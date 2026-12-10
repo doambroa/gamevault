@@ -248,6 +248,8 @@ const DANI = { id: 1005, username: 'soiber', nombre: 'Daniel' };
     catch { await page.locator('.ob-cuenta').click(); await page.locator('h1.page-title').first().waitFor({ timeout: 30000 }); }
     await page.goto(URL0 + '#/retos');
     await page.locator('.pl-dia').first().waitFor({ timeout: 20000 });
+    const orden = await page.evaluate(() => [...document.querySelectorAll('.pl-dia')].map(d => Number(d.id.slice(4))));
+    assert(orden.slice(0, 3).join() === '1,2,3', 'los días deben ir en su orden (1, 2, 3…): ' + orden.join());
     assert(await page.locator('.pl-via').count() > 0, 'falta la etiqueta Telegram en los temas');
     for (const w of [1440, 1100, 860, 390]) {
       await page.setViewportSize({ width: w, height: 900 }); await page.waitForTimeout(300);

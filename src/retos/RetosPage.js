@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Music, Award, Plus, Pencil, Trash2, Play, ListMusic, Copy, Check, Youtube, Users, ChevronDown, Lock, CalendarDays, Link2, Loader, Send } from 'lucide-react';
+import { Music, Award, Plus, Pencil, Trash2, Play, ListMusic, Copy, Check, Youtube, Users, Lock, CalendarDays, Link2, Loader, Send } from 'lucide-react';
 import { PageHeader, Btn, SkeletonList, EmptyState } from '../components/ui/index';
 import { useAccount, fetchRetos, aportarTema } from '../community/account';
 import { Avatar } from '../community/ui';
@@ -98,7 +98,6 @@ function PlaylistView({ pl, me, admin, gente, recargar, onEditar, onAlias, onTel
   const yo = me.user;
   const puseHoy = hoy >= 1 && hoy <= n && !!ap[hoy]?.[yo];
   const [copiado, setCopiado] = useState(false);
-  const [verAntes, setVerAntes] = useState(true);
   const hoyRef = useRef(null);
 
   const todos = useMemo(() => {
@@ -118,10 +117,14 @@ function PlaylistView({ pl, me, admin, gente, recargar, onEditar, onAlias, onTel
   const tipo = i => (terminado ? 'pasado' : i < hoy ? 'pasado' : i === hoy ? 'hoy' : i === hoy + 1 ? 'manana' : 'futuro');
   const ocultos = Array.from({ length: n }, (_, k) => k + 1).filter(i => !visible(i)).length;
 
+  // Los días en su orden (1, 2, 3…): los que ya pasaron se quedan en su sitio; hoy va resaltado y la página baja hasta él
   const dias = Array.from({ length: n }, (_, k) => k + 1).filter(visible);
-  // En marcha: hoy (y mañana) arriba, luego los anteriores del más reciente al más antiguo
-  const arriba = terminado ? [] : dias.filter(i => i >= hoy);
-  const antes = terminado ? dias : dias.filter(i => i < hoy).reverse();
+  const irAHoy = useRef(false);
+  useEffect(() => {
+    if (irAHoy.current || terminado || hoy < 3 || !hoyRef.current) return;
+    irAHoy.current = true;
+    hoyRef.current.scrollIntoView({ block: 'start', behavior: 'auto' });
+  });
 
   const pctHoy = hoy >= 1 && hoy <= n ? Math.round(((hoy - 1) / n) * 100) : terminado ? 100 : 0;
   const listas = ytLista(todos);
@@ -171,16 +174,10 @@ function PlaylistView({ pl, me, admin, gente, recargar, onEditar, onAlias, onTel
       {!borrador && hoy === 0 && <div className="pl-aviso"><CalendarDays size={16}/> Empieza el {fmtDia(fechaDia(pl.inicio, 1), { weekday: 'long', day: 'numeric', month: 'long' })}. Ya puedes ir pensando en el primer tema.</div>}
 
       <div className="pl-dias">
-        {arriba.map(i => <DiaCard key={i} ref={i === hoy ? hoyRef : null} pl={pl} i={i} tipo={borrador ? 'futuro' : tipo(i)} me={me} admin={admin} gente={gente} recargar={recargar}/>)}
+        {dias.map(i => <DiaCard key={i} ref={i === hoy ? hoyRef : null} pl={pl} i={i} tipo={borrador ? 'futuro' : tipo(i)} me={me} admin={admin} gente={gente} recargar={recargar}/>)}
         {!terminado && ocultos > 0 && (
           <div className="pl-ocultos"><Lock size={15}/> {ocultos === 1 ? 'Queda 1 día' : `Quedan ${ocultos} días`} por descubrir{!puseHoy && hoy >= 1 && hoy <= n ? ' · pon el tema de hoy y verás la frase de mañana' : ''}</div>
         )}
-        {antes.length > 0 && !terminado && (
-          <button className="pl-antes-h" onClick={() => setVerAntes(v => !v)}>
-            <ChevronDown size={16} className={verAntes ? '' : 'rot'}/> Días anteriores <small>{antes.length}</small>
-          </button>
-        )}
-        {(terminado || verAntes) && antes.map(i => <DiaCard key={i} pl={pl} i={i} tipo={tipo(i)} me={me} admin={admin} gente={gente} recargar={recargar}/>)}
       </div>
     </div>
   );

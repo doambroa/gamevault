@@ -264,7 +264,7 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public String version() { return "2.5.6"; }
+        public String version() { return "2.5.7"; }
 
         // Avisos de GameVault (te piden un juego, te recuerdan una devolución) como notificación de Android
         @JavascriptInterface
