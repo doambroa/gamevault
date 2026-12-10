@@ -322,11 +322,6 @@ function tgEnlaces($text) {
   if ($res) $res[count($res) - 1]['despues'] = substr($text, $pos);
   return $res;
 }
-function tgNota($s) {
-  $s = preg_replace('~(?:https?://)?(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be|youtube-nocookie\.com)/\S+~iu', ' ', (string)$s);
-  $s = preg_replace('~(?:\bd[ií]a\s*n?º?\s*|#)\d{1,2}\b\s*[:.\-–—)]?~iu', ' ', $s);
-  return txt(trim($s, " \t\n\r-–—:|·"), 200);
-}
 // Día de la playlist en una fecha (Y-m-d de Madrid): 1…n, 0 fuera
 function diaEnFecha($pl, $ymd) {
   if (empty($pl['inicio'])) return 0;
@@ -423,7 +418,7 @@ function tgProcesar($m, $origen = 'telegram') {
     if ($ya && strtotime($ya['fecha'] ?? '') > $cuando) { $res[] = $e + ['hecho' => 'no', 'motivo' => 'Ya tenía uno puesto más tarde', 'titulo' => '']; continue; }
     $info = ytTitulo($l['id']);
     if ($info && tgEsTrailer($info['titulo'])) { $res[] = $e + ['hecho' => 'no', 'motivo' => 'Parece un tráiler, no un tema', 'titulo' => $info['titulo']]; continue; }
-    $nota = $n === 1 ? tgNota($m['text'] ?? '') : tgNota($l['antes'] . ($k === $n - 1 ? ' ' . $l['despues'] : ''));
+    $nota = '';   // del grupo solo el vídeo (título del tema y juego): lo que escribe la gente alrededor no se guarda
     $ok = retosTx(function (&$d) use ($pl, $dia, $key, $l, $info, $nota, $cuando, $m) {
       if (!isset($d['playlists'][$pl['id']])) return null;
       $p = &$d['playlists'][$pl['id']];

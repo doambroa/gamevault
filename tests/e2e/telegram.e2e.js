@@ -74,12 +74,12 @@ const DANI = { id: 1005, username: 'soiber', nombre: 'Daniel' };
     assert(!aportes(3).luigi64, 'no debería haber entrado');
   });
 
-  await check('Enlace del grupo → día de hoy (3), con su cuenta (@luigi64 = luigi64), título de YouTube y su comentario', async () => {
+  await check('Enlace del grupo → día de hoy (3), con su cuenta (@luigi64 = luigi64), título de YouTube y sin el comentario', async () => {
     const r = await tg(ANDRES, 'Para hoy, nieve en Hyrule ❄️ https://www.youtube.com/watch?v=ZZZZZZZZZZ1&t=10s');
     const a = aportes(3).luigi64;
     assert(a && a.yt === 'ZZZZZZZZZZ1', JSON.stringify(aportes(3)));
     assert(a.titulo === 'Zelda TOTK - Snowy Theme OST' && a.via === 'telegram', JSON.stringify(a));
-    assert(/nieve en Hyrule/.test(a.nota) && !/youtube/.test(a.nota), 'nota: ' + a.nota);
+    assert(!a.nota, 'sin comentario: ' + a.nota);
     assert(r.j?.cuenta?.puesto === 1, JSON.stringify(r.j));
   });
 
@@ -87,7 +87,7 @@ const DANI = { id: 1005, username: 'soiber', nombre: 'Daniel' };
     await tg(MARIO, 'día 2: https://youtu.be/YYYYYYYYYY1 que se me pasó');
     assert(aportes(3).daisy86?.yt === 'YYYYYYYYYY1', JSON.stringify(aportes(3)));
     assert(!aportes(2).daisy86, 'el día 2 no se toca: ' + JSON.stringify(aportes(2)));
-    assert(aportes(3).daisy86.nota === 'que se me pasó', 'nota: ' + aportes(3).daisy86.nota);
+    assert(!aportes(3).daisy86.nota, 'sin comentario');
   });
 
   await check('«el día 25 sale…» no manda el tema a un día que no ha llegado: va a hoy', async () => {
@@ -183,7 +183,7 @@ const DANI = { id: 1005, username: 'soiber', nombre: 'Daniel' };
     const st = await prog.servicio();
     assert(st.ok, 'error: ' + st.error);
     assert(aportes(3)['@peach_99']?.yt === 'XXXXXXXXXX1', JSON.stringify(Object.keys(aportes(3))));
-    assert(aportes(3)['@peach_99'].nota === 'pa hoy', 'nota ' + aportes(3)['@peach_99'].nota);
+    assert(!aportes(3)['@peach_99'].nota, 'sin comentario');
     assert(!aportes(2)['@peach_99'], 'el de ayer no (solo desde hoy)');
     assert(!Object.keys(aportes(3)).some(k => /bot/.test(k)), 'bots no');
     const c = cfgPc();
