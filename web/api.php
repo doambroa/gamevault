@@ -246,12 +246,50 @@ function porraVista($po, $me, $alias, $admin) {
   $res['ganadoresPuestos'] = count(array_filter($po['categorias'] ?? [], function ($c) { return !empty($c['ganador']); }));
   return $res;
 }
-function playlistVista($pl, $alias) {
+function playlistVista($pl, $alias, $me = null, $adm = false) {
   $res = $pl; $res['hoy'] = diaReto($pl);
+  unset($res['votos']);
   $ap = [];
   foreach (($pl['aportes'] ?? []) as $dia => $l) foreach ($l as $k => $a) $ap[$dia][(string)$k] = $a + ['quien' => quienRetos($k, $alias)];
   $res['aportes'] = (object)$ap;
+  // Votación del mejor tema de cada día: abierta hasta que el administrador la cierra
+  if (($pl['estado'] ?? '') !== 'borrador') {
+    $votos = plVotosValidos($pl);
+    $abierta = ($pl['votacion']['estado'] ?? 'abierta') !== 'cerrada';
+    $porDia = []; foreach ($votos as $v => $dias) foreach ($dias as $dia => $k) $porDia[$dia] = ($porDia[$dia] ?? 0) + 1;
+    $res['votacion'] = ['abierta' => $abierta, 'cerrada' => $pl['votacion']['fecha'] ?? null, 'votantes' => count($votos),
+      'porDia' => (object)$porDia, 'mios' => (object)($me !== null ? ($votos[$me] ?? []) : [])];
+    // El recap (quién ganó cada día, con cuántos votos y de quién): para todos cuando se cierra; el administrador lo puede ver antes
+    if (!$abierta || $adm) $res['recap'] = plRecap($pl, $votos, $alias);
+  }
   return $res;
+}
+// Votos que siguen valiendo: el tema votado sigue ahí y es el mismo vídeo (si alguien cambia su tema, los votos a ese tema se caen)
+function plVotosValidos($pl) {
+  $res = [];
+  foreach (($pl['votos'] ?? []) as $v => $dias) foreach ((array)$dias as $dia => $x) {
+    $a = $pl['aportes'][$dia][$x['k'] ?? ''] ?? null;
+    if ($a && ($a['yt'] ?? '') === ($x['yt'] ?? '')) $res[(string)$v][(int)$dia] = (string)$x['k'];
+  }
+  return $res;
+}
+function plRecap($pl, $votos, $alias) {
+  $n = count($pl['dias'] ?? []); $dias = []; $copas = [];
+  for ($i = 1; $i <= $n; $i++) {
+    $l = $pl['aportes'][$i] ?? []; if (!$l) continue;
+    $temas = [];
+    foreach ($l as $k => $a) $temas[(string)$k] = ['key' => (string)$k, 'yt' => $a['yt'] ?? '', 'titulo' => $a['titulo'] ?? '', 'url' => $a['url'] ?? '', 'quien' => quienRetos($k, $alias), 'votos' => 0, 'votantes' => []];
+    foreach ($votos as $v => $vd) if (isset($vd[$i], $temas[$vd[$i]])) { $temas[$vd[$i]]['votos']++; $temas[$vd[$i]]['votantes'][] = quienRetos($v, $alias); }
+    $temas = array_values($temas);
+    usort($temas, function ($x, $y) { return $y['votos'] <=> $x['votos'] ?: strcmp($x['titulo'], $y['titulo']); });
+    $max = $temas[0]['votos'];
+    $ganadores = $max > 0 ? array_values(array_filter($temas, function ($t) use ($max) { return $t['votos'] === $max; })) : [];
+    foreach ($ganadores as $g) { $q = $g['quien']; $ck = $q['user'] ?? $q['key'] ?? $g['key']; $copas[$ck] = ['quien' => $q, 'dias' => ($copas[$ck]['dias'] ?? 0) + 1, 'votos' => ($copas[$ck]['votos'] ?? 0) + $g['votos']]; }
+    $dias[] = ['dia' => $i, 'frase' => $pl['dias'][$i - 1]['t'] ?? '', 'votos' => array_sum(array_column($temas, 'votos')), 'ganadores' => $ganadores, 'temas' => $temas];
+  }
+  $copas = array_values($copas);
+  usort($copas, function ($x, $y) { return $y['dias'] <=> $x['dias'] ?: $y['votos'] <=> $x['votos']; });
+  return ['dias' => $dias, 'copas' => $copas];
 }
 // Avisos de los retos, se crean al consultar los avisos: «hoy toca el día N», «ya puedes hacer la porra»…
 function avisosRetos($u) {
@@ -946,7 +984,7 @@ switch ($action) {
   /* ---------- retos Switcherino ---------- */
   case 'retos':     // GET → { playlists:[…], porras:[…], admin, alias, gente }
     $u = requireUser(); $d = retosData(); $adm = isAdmin($u);
-    $pls = []; foreach ($d['playlists'] as $pl) if ($adm || ($pl['estado'] ?? '') !== 'borrador') $pls[] = playlistVista($pl, $d['alias']);
+    $pls = []; foreach ($d['playlists'] as $pl) if ($adm || ($pl['estado'] ?? '') !== 'borrador') $pls[] = playlistVista($pl, $d['alias'], $u, $adm);
     usort($pls, function ($a, $b) { return strcmp((string)($b['inicio'] ?? '9999'), (string)($a['inicio'] ?? '9999')); });
     $pos = []; foreach ($d['porras'] as $po) if ($adm || ($po['estado'] ?? '') !== 'borrador') $pos[] = porraVista($po, $u, $d['alias'], $adm);
     usort($pos, function ($a, $b) { return strcmp((string)($b['fecha'] ?? ''), (string)($a['fecha'] ?? '')); });
@@ -959,6 +997,37 @@ switch ($action) {
       $res['gente'] = $g;
     }
     out($res);
+
+  case 'pl_voto': // POST {pid, dia, key} — mi voto al mejor tema de ese día (key vacío = quitarlo). Se puede cambiar hasta que se cierre.
+    $u = requireUser(); $b = body();
+    $res = retosTx(function (&$d) use ($b, $u) {
+      $pid = (string)($b['pid'] ?? ''); $dia = (int)($b['dia'] ?? 0); $k = (string)($b['key'] ?? '');
+      if (!isset($d['playlists'][$pid]) || ($d['playlists'][$pid]['estado'] ?? '') === 'borrador') return ['error' => 'Esa playlist no existe', 'code' => 404];
+      $pl = &$d['playlists'][$pid];
+      if (($pl['votacion']['estado'] ?? 'abierta') === 'cerrada') return ['error' => 'La votación ya está cerrada', 'code' => 400];
+      $hoy = diaReto($pl); $n = count($pl['dias'] ?? []);
+      if ($dia < 1 || $dia > $n || ($pl['estado'] ?? '') === 'activo' && $dia > $hoy) return ['error' => 'Ese día aún no ha llegado', 'code' => 400];
+      if ($k === '') { unset($pl['votos'][$u][$dia]); if (empty($pl['votos'][$u])) unset($pl['votos'][$u]); return ['ok' => true]; }
+      $a = $pl['aportes'][$dia][$k] ?? null;
+      if (!$a) return ['error' => 'Ese tema ya no está', 'code' => 400];
+      $q = quienRetos($k, $d['alias']);
+      if (($q['user'] ?? $q['key'] ?? '') === $u || $k === $u) return ['error' => 'No puedes votar tu propio tema', 'code' => 400];
+      $pl['votos'][$u][$dia] = ['k' => $k, 'yt' => $a['yt'] ?? '', 'fecha' => date('c')];
+      return ['ok' => true];
+    });
+    if (!empty($res['error'])) out(['error' => $res['error']], $res['code']);
+    out($res);
+
+  case 'pl_votacion': // POST (admin) {pid, abierta} — cerrar o volver a abrir la votación (no se cierra sola)
+    $u = requireUser(); if (!isAdmin($u)) out(['error' => 'Solo para administradores'], 403);
+    $b = body();
+    $ok = retosTx(function (&$d) use ($b) {
+      $pid = (string)($b['pid'] ?? ''); if (!isset($d['playlists'][$pid])) return false;
+      $d['playlists'][$pid]['votacion'] = !empty($b['abierta']) ? ['estado' => 'abierta'] : ['estado' => 'cerrada', 'fecha' => date('c')];
+      return true;
+    });
+    if (!$ok) out(['error' => 'Esa playlist no existe'], 404);
+    out(['ok' => true]);
 
   case 'reto_aporte': // POST {pid, dia, url, titulo?, para?}: mi tema para ese día (url vacía = quitarlo)
     $u = requireUser(); $b = body(); $adm = isAdmin($u);
@@ -1020,7 +1089,7 @@ switch ($action) {
       return $p;
     });
     $d = retosData();
-    out(['ok' => true, 'playlist' => playlistVista($pl, $d['alias'])]);
+    out(['ok' => true, 'playlist' => playlistVista($pl, $d['alias'], $u, isAdmin($u))]);
 
   case 'porra_guardar': // POST (admin) {id?, titulo, fecha, cierre, estado, categorias:[{id?, nombre, puntos, nominados:[{id?, n, sub, img}], ganador}]}
     $u = requireUser(); if (!isAdmin($u)) out(['error' => 'Solo para administradores'], 403);

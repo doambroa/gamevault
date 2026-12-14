@@ -503,6 +503,8 @@ if (typeof window !== 'undefined') {
 // ── Retos Switcherino (playlist por días y porra) ─────────────────────────────
 export const fetchRetos   = () => call('retos');
 export const aportarTema  = (pid, dia, url, extra = {}) => call('reto_aporte', { method: 'POST', body: { pid, dia, url, ...extra } });
+export const votarTema    = (pid, dia, key) => call('pl_voto', { method: 'POST', body: { pid, dia, key } });
+export const votacionPlaylist = (pid, abierta) => call('pl_votacion', { method: 'POST', body: { pid, abierta } });
 export const guardarPlaylist = pl => call('reto_guardar', { method: 'POST', body: pl });
 export const guardarPorra = po => call('porra_guardar', { method: 'POST', body: po });
 export const votarPorra   = (id, cat, nom, para) => call('porra_voto', { method: 'POST', body: { id, cat, nom, ...(para ? { para } : {}) } });

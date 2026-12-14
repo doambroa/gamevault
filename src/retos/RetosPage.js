@@ -1,14 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Music, Award, Plus, Pencil, Trash2, Play, ListMusic, Copy, Check, Youtube, Users, Lock, CalendarDays, Link2, Loader, Send } from 'lucide-react';
+import { Music, Award, Plus, Pencil, Trash2, Play, ListMusic, Copy, Check, Youtube, Users, Lock, CalendarDays, Link2, Loader, Send, Star, Presentation, LockOpen } from 'lucide-react';
 import { PageHeader, Btn, SkeletonList, EmptyState } from '../components/ui/index';
-import { useAccount, fetchRetos, aportarTema } from '../community/account';
+import { useAccount, fetchRetos, aportarTema, votarTema, votacionPlaylist } from '../community/account';
 import { Avatar } from '../community/ui';
 import { NeedAccount } from '../community/ComunidadPage';
 import { ytId, ytThumb, ytWatch, ytLista, estacion, fechaDia, fmtDia, comoDocumento, copiar } from './util';
 import { PlaylistEditor, AliasModal } from './RetosAdmin';
 import { TelegramModal } from './TelegramAdmin';
 import PorraView from './Porra';
+import Recap from './Recap';
 import './Retos.css';
 
 /* Retos Switcherino:
@@ -98,6 +99,26 @@ function PlaylistView({ pl, me, admin, gente, recargar, onEditar, onAlias, onTel
   const yo = me.user;
   const puseHoy = hoy >= 1 && hoy <= n && !!ap[hoy]?.[yo];
   const [copiado, setCopiado] = useState(false);
+  // Votación del mejor tema de cada día: mis votos se marcan al instante y se guardan por detrás
+  const vt = pl.votacion;
+  const [misVotos, setMisVotos] = useState(() => ({ ...(vt?.mios || {}) }));
+  const [votando, setVotando] = useState(null);
+  const [verRecap, setVerRecap] = useState(false);
+  const [cerrando, setCerrando] = useState(false);
+  useEffect(() => { setMisVotos({ ...(pl.votacion?.mios || {}) }); }, [pl.votacion]);
+  const votar = useCallback(async (dia, key) => {
+    const antes = misVotos;
+    const nuevo = { ...misVotos }; if (key) nuevo[dia] = key; else delete nuevo[dia];
+    setMisVotos(nuevo); setVotando(dia);
+    try { await votarTema(pl.id, dia, key || ''); recargar(); }
+    catch (e) { setMisVotos(antes); alert(e.message); }
+    finally { setVotando(null); }
+  }, [misVotos, pl.id, recargar]);
+  const cambiarVotacion = async abierta => {
+    if (!abierta && !window.confirm('¿Cerrar la votación? Nadie podrá votar más y todos podrán ver el recap. (Puedes volver a abrirla.)')) return;
+    setCerrando(true);
+    try { await votacionPlaylist(pl.id, abierta); await recargar(); } catch (e) { alert(e.message); } finally { setCerrando(false); }
+  };
   const hoyRef = useRef(null);
 
   const todos = useMemo(() => {
@@ -126,6 +147,8 @@ function PlaylistView({ pl, me, admin, gente, recargar, onEditar, onAlias, onTel
     hoyRef.current.scrollIntoView({ block: 'start', behavior: 'auto' });
   });
 
+  const diasVotables = dias.filter(i => (terminado || i <= hoy) && Object.keys(ap[i] || {}).some(k => k !== yo));
+  const votados = diasVotables.filter(i => misVotos[i]).length;
   const pctHoy = hoy >= 1 && hoy <= n ? Math.round(((hoy - 1) / n) * 100) : terminado ? 100 : 0;
   const listas = ytLista(todos);
   const doCopiar = async () => { if (await copiar(comoDocumento(pl))) { setCopiado(true); setTimeout(() => setCopiado(false), 2000); } };
@@ -160,6 +183,28 @@ function PlaylistView({ pl, me, admin, gente, recargar, onEditar, onAlias, onTel
 
       {pl.intro && <section className="pl-intro-box"><h3>De qué va</h3><p>{pl.intro}</p></section>}
 
+      {vt && !borrador && (hoy >= 1 || terminado) && (
+        <section className={'pl-voto-box' + (vt.abierta ? '' : ' cerrada')}>
+          <span className="pl-voto-ico">{vt.abierta ? <Star size={20}/> : <Award size={20}/>}</span>
+          <div className="pl-voto-txt">
+            {vt.abierta ? <>
+              <b>Votación abierta: elige el mejor tema de cada día</b>
+              <span>Pulsa «Votar» en tu favorito de cada día (el tuyo no vale). Puedes cambiarlo hasta que se cierre. {diasVotables.length > 0 && <>Llevas <b>{votados} de {diasVotables.length}</b> días.</>}</span>
+            </> : <>
+              <b>Votación cerrada</b>
+              <span>Ya están los favoritos de cada día. {vt.votantes} {vt.votantes === 1 ? 'persona votó' : 'personas votaron'}.</span>
+            </>}
+          </div>
+          <div className="pl-voto-acc">
+            {(!vt.abierta || admin) && pl.recap && <Btn size="sm" onClick={() => setVerRecap(true)}><Presentation size={14}/> {vt.abierta ? 'Vista previa del recap' : 'Ver el recap'}</Btn>}
+            {admin && (vt.abierta
+              ? <Btn variant="ghost" size="sm" onClick={() => cambiarVotacion(false)} disabled={cerrando}><Lock size={14}/> Cerrar la votación</Btn>
+              : <Btn variant="ghost" size="sm" onClick={() => cambiarVotacion(true)} disabled={cerrando}><LockOpen size={14}/> Volver a abrirla</Btn>)}
+          </div>
+        </section>
+      )}
+      {verRecap && pl.recap && <Recap pl={pl} onClose={() => setVerRecap(false)}/>}
+
       {participantes.length > 0 && (
         <div className="pl-gente">
           {participantes.map(p => (
@@ -174,7 +219,9 @@ function PlaylistView({ pl, me, admin, gente, recargar, onEditar, onAlias, onTel
       {!borrador && hoy === 0 && <div className="pl-aviso"><CalendarDays size={16}/> Empieza el {fmtDia(fechaDia(pl.inicio, 1), { weekday: 'long', day: 'numeric', month: 'long' })}. Ya puedes ir pensando en el primer tema.</div>}
 
       <div className="pl-dias">
-        {dias.map(i => <DiaCard key={i} ref={i === hoy ? hoyRef : null} pl={pl} i={i} tipo={borrador ? 'futuro' : tipo(i)} me={me} admin={admin} gente={gente} recargar={recargar}/>)}
+        {dias.map(i => <DiaCard key={i} ref={i === hoy ? hoyRef : null} pl={pl} i={i} tipo={borrador ? 'futuro' : tipo(i)} me={me} admin={admin} gente={gente} recargar={recargar}
+          voto={!borrador && vt?.abierta && (terminado || i <= hoy) ? { mio: misVotos[i] || null, ocupado: votando === i, votar: k => votar(i, k) } : null}
+          votosDia={vt?.porDia?.[i] || 0}/>)}
         {!terminado && ocultos > 0 && (
           <div className="pl-ocultos"><Lock size={15}/> {ocultos === 1 ? 'Queda 1 día' : `Quedan ${ocultos} días`} por descubrir{!puseHoy && hoy >= 1 && hoy <= n ? ' · pon el tema de hoy y verás la frase de mañana' : ''}</div>
         )}
@@ -183,7 +230,7 @@ function PlaylistView({ pl, me, admin, gente, recargar, onEditar, onAlias, onTel
   );
 }
 
-const DiaCard = React.forwardRef(function DiaCard({ pl, i, tipo, me, admin, gente, recargar }, ref) {
+const DiaCard = React.forwardRef(function DiaCard({ pl, i, tipo, me, admin, gente, recargar, voto, votosDia }, ref) {
   const lista = Object.entries(pl.aportes?.[i] || {}).map(([key, a]) => ({ key, ...a }));
   const mio = lista.find(a => a.key === me.user);
   const [form, setForm] = useState(tipo === 'hoy' && !mio);
@@ -204,13 +251,19 @@ const DiaCard = React.forwardRef(function DiaCard({ pl, i, tipo, me, admin, gent
           </div>
           <p className="pl-frase">{pl.dias[i - 1].t}</p>
         </div>
+        {voto && lista.some(a => a.key !== me.user) && (
+          <span className={'pl-dia-voto' + (voto.mio ? ' hecho' : '')} title={votosDia ? `${votosDia} ${votosDia === 1 ? 'persona ha' : 'personas han'} votado este día` : ''}>
+            {voto.mio ? <><Check size={13}/> Has votado</> : <><Star size={13}/> Falta tu voto</>}
+          </span>
+        )}
       </header>
       {tipo === 'manana' && <p className="pl-pensar">Ve pensando en tu tema: mañana se abre este día.</p>}
       {lista2.length > 0 && (
         <div className="pl-temas">
           {lista2.map(a => (a.key === me.user && editMio)
             ? <AporteForm key={a.key} pl={pl} i={i} inicial={a} onDone={() => { setEditMio(false); recargar(); }} onCancel={() => setEditMio(false)}/>
-            : <Tema key={a.key} a={a} mio={a.key === me.user} admin={admin} pl={pl} i={i} recargar={recargar} onEditar={() => setEditMio(true)}/>)}
+            : <Tema key={a.key} a={a} mio={a.key === me.user} admin={admin} pl={pl} i={i} recargar={recargar} onEditar={() => setEditMio(true)}
+                voto={voto && a.key !== me.user && a.quien?.user !== me.user ? { elegido: voto.mio === a.key, ocupado: voto.ocupado, votar: () => voto.votar(voto.mio === a.key ? null : a.key) } : null}/>)}
         </div>
       )}
       {lista2.length === 0 && tipo !== 'manana' && tipo !== 'futuro' && !form && <p className="pl-vacio">Nadie ha puesto tema este día.</p>}
@@ -222,7 +275,7 @@ const DiaCard = React.forwardRef(function DiaCard({ pl, i, tipo, me, admin, gent
   );
 });
 
-function Tema({ a, mio, admin, pl, i, recargar, onEditar }) {
+function Tema({ a, mio, admin, pl, i, recargar, onEditar, voto }) {
   const [borrando, setBorrando] = useState(false);
   const quitar = async () => {
     if (!window.confirm('¿Quitar este tema?')) return;
@@ -231,7 +284,8 @@ function Tema({ a, mio, admin, pl, i, recargar, onEditar }) {
   };
   const url = a.url || ytWatch(a.yt);
   return (
-    <div className={'pl-tema' + (mio ? ' mio' : '')}>
+    <div className={'pl-tema' + (mio ? ' mio' : '') + (voto?.elegido ? ' votado' : '')}>
+      {voto?.elegido && <span className="pl-voto-check" aria-hidden="true"><Star size={14}/></span>}
       <a className="pl-thumb" href={url} target="_blank" rel="noreferrer" title="Abrir en YouTube">
         <img src={ytThumb(a.yt)} alt="" loading="lazy"/><span className="pl-play"><Play size={18}/></span>
       </a>
@@ -239,6 +293,12 @@ function Tema({ a, mio, admin, pl, i, recargar, onEditar }) {
         <a className="pl-tema-t" href={url} target="_blank" rel="noreferrer">{a.titulo || 'Vídeo de YouTube'}</a>
         {a.nota && <small className="pl-nota">{a.nota}</small>}
         <span className="pl-quien"><Avatar user={a.quien} size={20}/>{a.quien?.display}{a.quien?.sinCuenta && <i title="Sin cuenta en GameVault"> · sin cuenta</i>}{a.via === 'telegram' && <i className="pl-via" title="Puesto desde el grupo de Telegram"><Send size={11}/> Telegram</i>}</span>
+        {voto && (
+          <button type="button" className={'pl-votar' + (voto.elegido ? ' on' : '')} onClick={voto.votar} disabled={voto.ocupado} aria-pressed={voto.elegido}
+            title={voto.elegido ? 'Es tu voto de este día. Pulsa para quitarlo' : 'Votar este tema como el mejor del día'}>
+            <Star size={13}/> {voto.elegido ? 'Tu voto' : 'Votar'}
+          </button>
+        )}
       </div>
       {(mio || admin) && (
         <div className="pl-tema-acc">

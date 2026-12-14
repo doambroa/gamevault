@@ -263,6 +263,12 @@ const hoyISO = (d = 0) => { const f = new Date(); f.setDate(f.getDate() + d); co
     const po = Object.values(server('retos.json').porras)[0];
     assert(po.estado === 'abierta' && po.categorias.length === 30 && po.categorias[0].puntos === 3, 'porra');
     CUR.po = po.id;
+    // el cierre de verdad (la gala del 11-12-2026) ya puede haber pasado: para probar a votar, se mueve a dentro de un mes
+    if (new Date('2026-12-11T02:30:00+01:00') < new Date()) {
+      await api(page, 'porra_guardar', { ...server('retos.json').porras[CUR.po], cierre: new Date(Date.now() + 30 * 864e5).toISOString() });
+      await page.reload();
+      await page.locator('.po-hero h2', { hasText: 'Porra Game Awards 2026' }).waitFor({ timeout: 20000 });
+    }
   });
 
   await check('Votar: tarjetas de la categoría; al pulsar se guarda y pasa sola a la siguiente', async () => {

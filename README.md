@@ -34,6 +34,13 @@ Las bases de datos de versiones anteriores se actualizan solas al abrir la 1.8 (
 
 ---
 
+## Novedades de la 2.6.0
+
+- **Retos → Playlist: votación del mejor tema de cada día.** Cada persona vota un tema por día (de los días que ya han llegado y con temas puestos); el suyo no vale. Al votar, la tarjeta se marca en dorado con «Tu voto», como en la porra; se puede cambiar o quitar mientras esté abierta. Cada día dice si ya has votado o te falta, y arriba pone cuántos días llevas.
+  - Mientras está abierta nadie ve a quién votaron los demás (solo cuánta gente ha votado cada día). Si alguien cambia su tema, los votos a ese tema se caen.
+  - **No se cierra sola**: el administrador la cierra (y la puede volver a abrir) desde la propia playlist.
+- **Recap en diapositivas.** Al cerrar la votación, todos ven «Ver el recap»: portada con los números, una diapositiva por día con el tema favorito (miniatura grande que se puede escuchar ahí mismo), quién lo puso, cuántos votos sacó y quién lo votó, el resto de temas del día con sus votos, empates, y al final quién ha ganado más días. Flechas, deslizar en el móvil, pase automático (Espacio) y pantalla completa (F). El administrador puede ver una vista previa antes de cerrar.
+
 ## Novedades de la 2.5.4
 
 - **Retos → Playlist con Telegram**: los vídeos de YouTube que la gente pone en el grupo de Telegram entran solos en la playlist en marcha, en su día y a nombre de quien los puso. Los lee el programa **Switcherino Telegram** (`herramientas/switcherino-telegram`) en el PC del servidor, con la cuenta de Telegram del administrador: no hace falta meter ningún bot en el grupo.

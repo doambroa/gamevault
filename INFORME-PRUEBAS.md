@@ -1,5 +1,15 @@
 # GameVault — Informe de pruebas y errores corregidos
 
+## Versión 2.6.0 (14-12-2026)
+
+Unitarias 46/46 · escritorio 45/45 · comunidad 43/43 · retos 28/28 · Telegram 20/20 · votación y recap 14/14 (nueva) · Android 16/16 · iPhone 9/9.
+
+Probado (votación): votar el tema de otro, no el propio ni un día que no ha llegado ni un tema que no existe; votar a alguien sin cuenta; cambiar y quitar el voto; que nadie vea los votos de los demás hasta el cierre; que un voto se caiga si cambian el tema; la marca «Tu voto» al instante, guardada al recargar; cerrar (solo el administrador) y volver a abrir sin perder votos; el recap: portada, ganador con votos y votantes, empate, día sin votos, reproductor dentro, final con quién ha ganado más días, teclado, pase automático, y en móvil (cabe y se pasa deslizando).
+
+Errores encontrados y corregidos:
+1. Con el ratón encima del botón «Tu voto» el texto se volvía dorado sobre fondo dorado y no se leía.
+2. Pruebas de la porra: usaban el cierre real de la gala (11-12-2026), que ya pasó, y no se podía votar; la prueba lo mueve a dentro de un mes.
+
 ## Versión 2.5.7 (10-12-2026)
 
 Playlist: los días van en su orden (1, 2, 3…), los que ya pasaron se quedan en su sitio y la página baja hasta el día de hoy. Telegram 20/20 (nueva: orden de los días) · retos 28/28.
