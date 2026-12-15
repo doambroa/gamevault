@@ -1,5 +1,17 @@
 # GameVault — Informe de pruebas y errores corregidos
 
+## Versión 2.6.1 (15-12-2026)
+
+Unitarias 46/46 · escritorio 45/45 · retos 28/28 · Telegram 20/20 · votación y recap 16/16 (3 veces seguidas).
+
+Probado (con un YouTube simulado que apunta lo que se le pide): en la portada no suena nada; al abrir un día, ruleta de suspense con el ganador cargándose sin sonar; al pararse, destello y suena el ganador con el volumen subiendo de 0 a 70; al pasar de día, la anterior se apaga suavemente; pulsar la ruleta revela ya; empate (suena el primero); pausa y seguir; M silencia y se recuerda; día sin votos: silencio; pase automático contando desde que se revela; cerrar quita el reproductor. Con el reproductor real de YouTube en Electron abierto desde archivo: sin el arreglo, «Error 153»; con él, arranca igual que en un navegador.
+
+Errores encontrados y corregidos:
+1. App de escritorio: YouTube daba «Error 153» (no dejaba reproducir) — también afectaba al vídeo del recap de la 2.6.0.
+2. Al cambiar de día, la canción anterior se cortaba de golpe en vez de bajar el volumen.
+3. El pase automático contaba el tiempo de un día desde el suspense, y podía saltarse la canción.
+4. El reproductor pequeño tapaba «El resto del día»; ahora va en la barra de abajo.
+
 ## Versión 2.6.0 (14-12-2026)
 
 Unitarias 46/46 · escritorio 45/45 · comunidad 43/43 · retos 28/28 · Telegram 20/20 · votación y recap 14/14 (nueva) · Android 16/16 · iPhone 9/9.

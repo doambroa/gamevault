@@ -61,6 +61,30 @@ async function sesion(user) {
 }
 const inv = async f => (await f('retos')).j.playlists.find(p => p.id === 'inv');
 
+// YouTube de mentira: apunta lo que le pide el recap (preparar, sonar, volumen, parar…) en window.__yt
+const YT_FALSO = () => {
+  window.__yt = [];
+  const ap = (...a) => window.__yt.push(a);
+  window.YT = { Player: class {
+    constructor(el, o) { this.v = 0; this.st = -1; this.id = null; this.muted = false; this.o = o; ap('nuevo');
+      const f = document.createElement('iframe'); f.className = 'yt-falso'; (typeof el === 'string' ? document.getElementById(el) : el).replaceWith(f);
+      setTimeout(() => o.events?.onReady?.({ target: this }), 50); }
+    cueVideoById(id) { this.id = id; this.st = 5; ap('preparar', id); }
+    loadVideoById(id) { this.id = id; this.st = 1; ap('cargar', id); this.o.events?.onStateChange?.({ data: 1 }); }
+    playVideo() { this.st = 1; ap('sonar', this.id); this.o.events?.onStateChange?.({ data: 1 }); }
+    pauseVideo() { this.st = 2; ap('pausa'); this.o.events?.onStateChange?.({ data: 2 }); }
+    stopVideo() { this.st = 0; ap('parar'); }
+    setVolume(v) { this.v = v; window.__vol = v; }
+    getVolume() { return this.v; }
+    getPlayerState() { return this.st; }
+    getVideoData() { return { video_id: this.id }; }
+    mute() { this.muted = true; ap('silencio'); }
+    unMute() { this.muted = false; }
+    destroy() { ap('fuera'); }
+  } };
+};
+const yt = async page => page.evaluate(() => window.__yt.map(x => x.join(':')));
+
 async function entrar(page, user) {
   await page.goto(URL0);
   await page.locator('.gv-gate').waitFor({ timeout: 20000 });
@@ -182,6 +206,7 @@ async function entrar(page, user) {
 
   await check('Usuario con la votación cerrada: «Ver el recap» → portada con los números', async () => {
     const c2 = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark' });
+    await c2.addInitScript(YT_FALSO);
     page = await c2.newPage(); CUR.page = page;
     page.on('pageerror', e => errors.push('pageerror: ' + e.message));
     page.on('dialog', d => d.accept());
@@ -196,10 +221,32 @@ async function entrar(page, user) {
     await page.screenshot({ path: path.join(OUT, '02-portada.png') });
   });
 
-  await check('Recap día 1: el favorito, sus votos («3 de 4») y quién lo votó; el resto del día con sus votos', async () => {
+  await check('Recap día 1: primero suspense (ruleta con los temas del día) mientras el ganador se va cargando sin sonar', async () => {
+    assert((await yt(page)).every(x => !/^(sonar|cargar)/.test(x)), 'en la portada no suena nada: ' + await yt(page));
     await page.keyboard.press('ArrowRight');
-    await page.locator('.rc-dia').waitFor();
-    await page.waitForTimeout(1300);
+    await page.locator('.rc-ruleta').waitFor({ timeout: 3000 });
+    assert(/Y el favorito del día es/i.test(await page.locator('.rc-ruleta').innerText()), 'texto de suspense');
+    assert(await page.locator('.rc-gana').count() === 0, 'el ganador aún no se ve');
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: path.join(OUT, '03a-suspense.png') });
+    const v = await yt(page);
+    assert(v.includes('preparar:AAAAAAAAAA1') && !v.some(x => /^(sonar|cargar)/.test(x)), 'preparado pero sin sonar: ' + v);
+    assert(await page.locator('.rc-mini.on').count() === 0, 'el reproductor pequeño aún no sale');
+  });
+
+  await check('Recap día 1: se para en el ganador, destello, y empieza a sonar su canción subiendo el volumen poco a poco', async () => {
+    await page.locator('.rc-gana').waitFor({ timeout: 6000 });
+    let v = await yt(page);
+    assert(v.some(x => x === 'sonar:AAAAAAAAAA1' || x === 'cargar:AAAAAAAAAA1'), 'suena el ganador: ' + v);
+    const vol0 = await page.evaluate(() => window.__vol);
+    await page.waitForTimeout(2200);
+    const vol1 = await page.evaluate(() => window.__vol);
+    assert(vol0 < 40 && vol1 === 70, `el volumen sube poco a poco (${vol0} → ${vol1})`);
+    assert(/Snowpoint City/.test(await page.locator('.rc-mini.on').innerText()), 'el reproductor pequeño dice qué suena');
+  });
+
+  await check('Recap día 1: el favorito, sus votos («3 de 4») y quién lo votó; el resto del día con sus votos', async () => {
+    await page.waitForTimeout(300);
     const t = await page.locator('.rc-dia').innerText();
     assert(/Día\s*1/i.test(t) && /Frase del día 1/.test(t), 'día y frase: ' + t.slice(0, 120));
     assert(/Snowpoint City/.test(await page.locator('.rc-gana h2').innerText()), 'ganador');
@@ -213,19 +260,40 @@ async function entrar(page, user) {
     await page.screenshot({ path: path.join(OUT, '03-dia1.png') });
   });
 
-  await check('Recap día 2: empate; al pulsar el vídeo se oye ahí mismo (YouTube dentro)', async () => {
+  await check('Recap día 2: al pasar, la canción anterior se apaga; pulsar la ruleta revela ya; empate y suena el primero; pausa', async () => {
+    await page.evaluate(() => { window.__yt = []; });
     await page.locator('.rc-flecha[aria-label=Siguiente]').click();
-    await page.locator('.rc-dia').waitFor(); await page.waitForTimeout(900);
+    await page.locator('.rc-ruleta').waitFor({ timeout: 3000 });
+    await page.waitForTimeout(900);
+    let v = await yt(page);
+    assert(v.includes('parar'), 'la del día 1 se apaga: ' + v);
+    await page.locator('.rc-ruleta').click();
+    await page.locator('.rc-gana').first().waitFor({ timeout: 1500 });
     assert(await page.locator('.rc-empate').count() === 1 && await page.locator('.rc-gana').count() === 2, 'empate a 1');
+    await page.waitForFunction(() => window.__yt.some(x => /^(sonar|cargar)$/.test(x[0])), null, { timeout: 3000 });
+    v = await yt(page);
+    const suena = v.filter(x => /^(sonar|cargar):/.test(x)).pop();
+    const primero = await page.locator('.rc-gana h2').first().innerText();
+    assert(suena && ({ 'AAAAAAAAAA2': 'Downstream', 'YYYYYYYYYY2': 'Tender Glow' })[suena.split(':')[1]] === primero, `suena el primero del empate (${suena} / ${primero})`);
+    await page.waitForTimeout(1200);
     await page.screenshot({ path: path.join(OUT, '04-empate.png') });
     await page.locator('.rc-thumb').first().click();
-    assert(await page.locator('.rc-video iframe[src*="youtube-nocookie.com/embed/"]').count() === 1, 'reproductor');
+    assert((await yt(page)).includes('pausa'), 'pulsar la miniatura que suena la pausa');
+    assert(await page.locator('.rc-mini-b[aria-label=Seguir]').count() === 1, 'el reproductor pequeño ofrece seguir');
+    await page.locator('.rc-mini-b').click();
+    assert((await yt(page)).filter(x => /^sonar/.test(x)).length >= 1, 'y sigue');
+    await page.keyboard.press('m');
+    assert((await yt(page)).includes('silencio') && await page.evaluate(() => localStorage.getItem('gv-recap-mudo')) === '1', 'M silencia y se recuerda');
+    await page.keyboard.press('m');
   });
 
   await check('Recap día 3 sin votos, y final con quién más días ha ganado; Esc cierra', async () => {
-    await page.keyboard.press('ArrowRight'); await page.waitForTimeout(600);
+    await page.evaluate(() => { window.__yt = []; });
+    await page.keyboard.press('ArrowRight'); await page.waitForTimeout(900);
     assert(/Nadie votó este día/.test(await page.locator('.rc-dia').innerText()), 'día sin votos');
-    assert(await page.locator('.rc-video iframe').count() === 0, 'el vídeo del día anterior se para al pasar');
+    const v = await yt(page);
+    assert(v.includes('parar') && !v.some(x => /^(preparar|sonar|cargar)/.test(x)), 'se apaga y no suena nada: ' + v);
+    assert(await page.locator('.rc-mini.on').count() === 0, 'sin reproductor');
     await page.keyboard.press('ArrowRight'); await page.locator('.rc-final').waitFor(); await page.waitForTimeout(1200);
     const pod = await page.locator('.rc-podio li').allInnerTexts();
     assert(/soiber/.test(pod[0]) && /2 días/.test(pod[0]), 'primero: ' + JSON.stringify(pod));
@@ -238,18 +306,26 @@ async function entrar(page, user) {
     assert(await page.locator('.rc').count() === 0, 'Esc cierra');
   });
 
-  await check('Pase automático: avanza solo y se para con un vídeo sonando', async () => {
+  await check('Pase automático: avanza solo (con su suspense) y cerrar apaga la música', async () => {
     await page.locator('.pl-voto-box button', { hasText: 'Ver el recap' }).click();
     await page.locator('.rc-portada').waitFor();
-    await page.evaluate(() => { const o = window.setTimeout; window.setTimeout = (f, ms, ...a) => o(f, ms > 5000 ? 300 : ms, ...a); });
+    await page.evaluate(() => { const o = window.setTimeout; window.setTimeout = (f, ms, ...a) => o(f, ms > 5000 ? 1500 : ms, ...a); });
     await page.keyboard.press(' ');
-    await page.locator('.rc-dia').waitFor({ timeout: 5000 });
+    await page.locator('.rc-ruleta').waitFor({ timeout: 5000 });
+    await page.locator('.rc-gana').waitFor({ timeout: 6000 });
+    await page.locator('.rc-empate').waitFor({ timeout: 10000 });
+    assert(await page.locator('.rc-final').count() === 0, 'no debería haber saltado hasta el final');
     await page.keyboard.press(' ');
+    await page.evaluate(() => { window.__yt = []; });
     await page.keyboard.press('Escape');
+    await page.waitForTimeout(1000);
+    const v = await yt(page);
+    assert(v.includes('fuera'), 'al cerrar se quita el reproductor: ' + v);
   });
 
   await check('Móvil (390 px): el recap cabe y se pasa deslizando', async () => {
     const m = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark', isMobile: true, hasTouch: true });
+    await m.addInitScript(YT_FALSO);
     const mp = await m.newPage(); CUR.page = mp;
     mp.on('pageerror', e => errors.push('pageerror móvil: ' + e.message));
     await entrar(mp, 'luigi64');
@@ -258,7 +334,7 @@ async function entrar(page, user) {
     await mp.locator('.pl-voto-box button', { hasText: 'Ver el recap' }).click();
     await mp.locator('.rc-portada').waitFor();
     await mp.locator('.rc-empezar').click();
-    await mp.locator('.rc-dia').waitFor(); await mp.waitForTimeout(1300);
+    await mp.locator('.rc-gana').waitFor({ timeout: 8000 }); await mp.waitForTimeout(2200);
     const ancho = await mp.evaluate(() => [...document.querySelectorAll('.rc-gana, .rc-video, .rc-dia-h')].every(e => e.getBoundingClientRect().right <= innerWidth + 1));
     assert(ancho, 'algo se sale de la pantalla');
     await mp.screenshot({ path: path.join(OUT, '06-movil.png') });
@@ -268,6 +344,7 @@ async function entrar(page, user) {
       const t = (type, x) => el.dispatchEvent(new TouchEvent(type, { bubbles: true, touches: type === 'touchend' ? [] : [new Touch({ identifier: 1, target: el, clientX: x, clientY: 400 })], changedTouches: [new Touch({ identifier: 1, target: el, clientX: x, clientY: 400 })] }));
       t('touchstart', 300); t('touchend', 80);
     });
+    await mp.locator('.rc-ruleta').click();
     await mp.waitForTimeout(500);
     assert(await mp.locator('.rc-empate').count() === 1, 'debería estar en el día 2');
     await m.close(); CUR.page = page;

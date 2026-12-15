@@ -171,6 +171,14 @@ protocol.registerSchemesAsPrivileged([{
 }]);
 
 app.whenReady().then(async () => {
+  // La app se abre desde un archivo (file://) y YouTube no deja reproducir vídeos incrustados sin saber desde qué
+  // página («Error 153»): a sus peticiones sin Referer se les pone uno (el recap de los retos usa su reproductor)
+  try {
+    const { session } = require('electron');
+    session.defaultSession.webRequest.onBeforeSendHeaders(
+      { urls: ['https://www.youtube.com/*', 'https://www.youtube-nocookie.com/*', 'https://*.youtube.com/*', 'https://*.googlevideo.com/*'] },
+      (d, cb) => { const h = d.requestHeaders; if (!h.Referer && !h.referer) h.Referer = 'https://gamevault.local/'; cb({ requestHeaders: h }); });
+  } catch {}
   // localimg://local/?p=<base64(ruta)>
   protocol.handle('localimg', req => {
     try {

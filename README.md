@@ -34,6 +34,11 @@ Las bases de datos de versiones anteriores se actualizan solas al abrir la 1.8 (
 
 ---
 
+## Novedades de la 2.6.1
+
+- **Recap con música.** Como en Créditos Finales: al abrir cada día suena la canción favorita, subiendo el volumen poco a poco. Antes, un poco de suspense: una ruleta pasa por los temas del día, cada vez más despacio, hasta pararse en el ganador (con un destello). Mientras gira, el tema ya se va cargando para que suene al instante; al pasar de día, se apaga suavemente. Reproductor pequeño abajo a la izquierda con pausa; M silencia (y se recuerda). Pulsar la ruleta revela ya. En el pase automático, cada día dura desde que se revela el favorito.
+- **App de escritorio**: los vídeos de YouTube incrustados daban «Error 153» porque la app se abre desde un archivo; arreglado.
+
 ## Novedades de la 2.6.0
 
 - **Retos → Playlist: votación del mejor tema de cada día.** Cada persona vota un tema por día (de los días que ya han llegado y con temas puestos); el suyo no vale. Al votar, la tarjeta se marca en dorado con «Tu voto», como en la porra; se puede cambiar o quitar mientras esté abierta. Cada día dice si ya has votado o te falta, y arriba pone cuántos días llevas.
