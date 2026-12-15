@@ -1,5 +1,13 @@
 # GameVault — Informe de pruebas y errores corregidos
 
+## Versión 2.6.2 (15-12-2026)
+
+Unitarias 46/46 · retos 28/28 · Telegram 20/20 · votación y recap 17/17.
+
+Probado: campeón con sus días y votos, sus temas ordenados y el que suena marcado; sus miniaturas se mueven; suena solo su tema más votado; con dos temas empatados a 3 votos suenan trozos alternos de cada uno (también en la clasificación general); la clasificación general con las 9 canciones, la más votada primero y totales; al pasar del campeón a la general la música no se corta; en móvil (390 px) todo cabe.
+
+Error encontrado y corregido: la página se recarga sola cada minuto y, con el recap abierto, podía volver a cargar la canción (cortándola o empezándola de nuevo). Ahora el recap congela sus datos al abrirse.
+
 ## Versión 2.6.1 (15-12-2026)
 
 Unitarias 46/46 · escritorio 45/45 · retos 28/28 · Telegram 20/20 · votación y recap 16/16 (3 veces seguidas).

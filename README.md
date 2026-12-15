@@ -34,6 +34,12 @@ Las bases de datos de versiones anteriores se actualizan solas al abrir la 1.8 (
 
 ---
 
+## Novedades de la 2.6.2
+
+- **Recap: el final, a lo grande.** El campeón (quien más días ha ganado) sale con corona, días ganados y votos totales, y sus miniaturas flotan y rebotan por la pantalla. Suena su tema más votado; si tiene varios empatados en el máximo de votos, van sonando trozos de 15 s de cada uno, enlazados con un fundido. Estadísticas detalladas de sus temas (del más votado al que menos, con día, votos y quién lo votó) y el resto de la clasificación de personas.
+- **Clasificación general**: una última diapositiva con todas las canciones y todos sus votos (posición, quién la puso, día, barra, votantes); la música del campeón sigue sonando.
+- El recap congela sus datos al abrirse: la recarga automática de la página cada minuto ya no puede cortar ni reiniciar la música.
+
 ## Novedades de la 2.6.1
 
 - **Recap con música.** Como en Créditos Finales: al abrir cada día suena la canción favorita, subiendo el volumen poco a poco. Antes, un poco de suspense: una ruleta pasa por los temas del día, cada vez más despacio, hasta pararse en el ganador (con un destello). Mientras gira, el tema ya se va cargando para que suene al instante; al pasar de día, se apaga suavemente. Reproductor pequeño abajo a la izquierda con pausa; M silencia (y se recuerda). Pulsar la ruleta revela ya. En el pase automático, cada día dura desde que se revela el favorito.

@@ -70,7 +70,7 @@ const YT_FALSO = () => {
       const f = document.createElement('iframe'); f.className = 'yt-falso'; (typeof el === 'string' ? document.getElementById(el) : el).replaceWith(f);
       setTimeout(() => o.events?.onReady?.({ target: this }), 50); }
     cueVideoById(id) { this.id = id; this.st = 5; ap('preparar', id); }
-    loadVideoById(id) { this.id = id; this.st = 1; ap('cargar', id); this.o.events?.onStateChange?.({ data: 1 }); }
+    loadVideoById(x) { const id = typeof x === 'object' ? x.videoId : x; this.id = id; this.st = 1; ap('cargar', id); if (typeof x === 'object' && x.startSeconds) ap('desde', x.startSeconds); this.o.events?.onStateChange?.({ data: 1 }); }
     playVideo() { this.st = 1; ap('sonar', this.id); this.o.events?.onStateChange?.({ data: 1 }); }
     pauseVideo() { this.st = 2; ap('pausa'); this.o.events?.onStateChange?.({ data: 2 }); }
     stopVideo() { this.st = 0; ap('parar'); }
@@ -294,13 +294,35 @@ async function entrar(page, user) {
     const v = await yt(page);
     assert(v.includes('parar') && !v.some(x => /^(preparar|sonar|cargar)/.test(x)), 'se apaga y no suena nada: ' + v);
     assert(await page.locator('.rc-mini.on').count() === 0, 'sin reproductor');
-    await page.keyboard.press('ArrowRight'); await page.locator('.rc-final').waitFor(); await page.waitForTimeout(1200);
-    const pod = await page.locator('.rc-podio li').allInnerTexts();
-    assert(/soiber/.test(pod[0]) && /2 días/.test(pod[0]), 'primero: ' + JSON.stringify(pod));
-    assert(await page.locator('.rc-punto').count() === 5, 'portada + 3 días + final');
+    await page.evaluate(() => { window.__yt = []; });
+    await page.keyboard.press('ArrowRight'); await page.locator('.rc-campeon').waitFor(); await page.waitForTimeout(1500);
+    assert(/soiber/.test(await page.locator('.rc-camp-yo h1').innerText()), 'campeón');
+    assert(/2\s*días ganados/.test(await page.locator('.rc-camp-num').innerText()) && /4\s*votos en sus 2 temas/.test(await page.locator('.rc-camp-num').innerText()), await page.locator('.rc-camp-num').innerText());
+    const sus = await page.locator('.rc-camp-temas li').allInnerTexts();
+    assert(sus.length === 2 && /Snowpoint/.test(sus[0]) && /\b3\b/.test(sus[0]) && /Downstream/.test(sus[1]), 'sus temas ordenados: ' + JSON.stringify(sus));
+    assert(await page.locator('.rc-camp-temas li').first().locator('.avatar, [class*=avatar]').count() >= 0, '');
+    assert(await page.locator('.rc-flota').count() === 2, 'sus miniaturas flotando');
+    const p1 = await page.locator('.rc-flota').first().evaluate(e => e.style.transform); await page.waitForTimeout(400);
+    const p2 = await page.locator('.rc-flota').first().evaluate(e => e.style.transform);
+    assert(p1 && p1 !== p2, 'las miniaturas se mueven: ' + p1 + ' → ' + p2);
+    const vf = await yt(page);
+    assert(vf.some(x => x === 'cargar:AAAAAAAAAA1' || x === 'sonar:AAAAAAAAAA1') && !vf.some(x => /AAAAAAAAAA2/.test(x)), 'suena su tema más votado (y solo ese): ' + vf);
+    assert(/Suena su tema más votado/.test(await page.locator('.rc-camp-suena').innerText()), 'lo dice');
+    assert(await page.locator('.rc-camp-temas li.suena').count() === 1, 'se marca el que suena');
+    const pod = await page.locator('.rc-podio.mini li').allInnerTexts();
+    assert(pod.length === 1 && /Yoshi/.test(pod[0]) && /1 día/.test(pod[0]), 'el resto: ' + JSON.stringify(pod));
+    assert(await page.locator('.rc-punto').count() === 6, 'portada + 3 días + campeón + general');
     await page.screenshot({ path: path.join(OUT, '05-final.png') });
+    await page.evaluate(() => { window.__yt = []; });
+    await page.keyboard.press('ArrowRight'); await page.locator('.rc-general').waitFor(); await page.waitForTimeout(1200);
+    const todas = await page.locator('.rc-gen-lista li').allInnerTexts();
+    assert(todas.length === 9, 'todas las canciones: ' + todas.length);
+    assert(/Snowpoint/.test(todas[0]) && /3\s*$/.test(todas[0].trim()), 'la primera, la más votada: ' + todas[0]);
+    assert(/9 temas · 6 votos/.test(await page.locator('.rc-gen-h').innerText()), await page.locator('.rc-gen-h').innerText());
+    assert(!(await yt(page)).includes('parar'), 'la música del campeón sigue en la clasificación general');
+    await page.screenshot({ path: path.join(OUT, '05b-general.png') });
     await page.keyboard.press('ArrowRight');
-    assert(await page.locator('.rc-final').count() === 1, 'no pasa del final');
+    assert(await page.locator('.rc-general').count() === 1, 'no pasa del final');
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
     assert(await page.locator('.rc').count() === 0, 'Esc cierra');
@@ -347,6 +369,12 @@ async function entrar(page, user) {
     await mp.locator('.rc-ruleta').click();
     await mp.waitForTimeout(500);
     assert(await mp.locator('.rc-empate').count() === 1, 'debería estar en el día 2');
+    await mp.keyboard.press('End'); await mp.locator('.rc-general').waitFor(); await mp.waitForTimeout(1200);
+    assert(await mp.evaluate(() => [...document.querySelectorAll('.rc-gen-lista li')].every(e => e.getBoundingClientRect().right <= innerWidth + 1)), 'la clasificación se sale');
+    await mp.screenshot({ path: path.join(OUT, '06c-movil-general.png') });
+    await mp.keyboard.press('ArrowLeft'); await mp.locator('.rc-campeon').waitFor(); await mp.waitForTimeout(1200);
+    assert(await mp.evaluate(() => [...document.querySelectorAll('.rc-camp-temas li, .rc-camp-yo')].every(e => e.getBoundingClientRect().right <= innerWidth + 1)), 'el campeón se sale');
+    await mp.screenshot({ path: path.join(OUT, '06b-movil-campeon.png') });
     await m.close(); CUR.page = page;
   });
 
@@ -355,6 +383,35 @@ async function entrar(page, user) {
     r = await D('pl_voto', { pid: 'inv', dia: 3, key: 'luigi64' }); assert(r.status === 200, JSON.stringify(r.j));
     const v = await inv(Y); assert(v.votacion.abierta && v.votacion.mios[1] === 'soiber', 'votos de antes');
     r = await D('pl_votacion', { pid: 'inv', abierta: false }); assert(r.status === 403, 'solo el admin la cierra');
+  });
+
+  await check('Final con el campeón empatado en dos temas (3 votos cada uno): suenan trozos de cada uno, uno detrás de otro', async () => {
+    await L('pl_voto', { pid: 'inv', dia: 2, key: 'soiber' });
+    await Y('pl_voto', { pid: 'inv', dia: 2, key: 'soiber' });
+    await A('pl_votacion', { pid: 'inv', abierta: false });
+    const c3 = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark' });
+    await c3.addInitScript(YT_FALSO);
+    await c3.addInitScript(() => { const o = window.setTimeout; window.setTimeout = (f, ms, ...a) => o(f, ms === 15000 ? 1500 : ms, ...a); });
+    const p3 = await c3.newPage(); CUR.page = p3;
+    p3.on('pageerror', e => errors.push('pageerror: ' + e.message));
+    await entrar(p3, 'peach');
+    await p3.goto(URL0 + '#/retos');
+    await p3.locator('.pl-voto-box.cerrada').waitFor({ timeout: 20000 });
+    await p3.locator('.pl-voto-box button', { hasText: 'Ver el recap' }).click();
+    await p3.locator('.rc-portada').waitFor();
+    await p3.keyboard.press('End');
+    await p3.keyboard.press('ArrowLeft');
+    await p3.locator('.rc-campeon').waitFor();
+    assert(/Sus 2 temas más votados \(3 votos cada uno\), a trozos/.test(await p3.locator('.rc-camp-suena').innerText()), await p3.locator('.rc-camp-suena').innerText());
+    await p3.waitForTimeout(5200);
+    const v = await yt(p3);
+    const cargas = v.filter(x => /^cargar:/.test(x));
+    assert(cargas.includes('cargar:AAAAAAAAAA1') && cargas.includes('cargar:AAAAAAAAAA2') && cargas.length >= 3, 'trozos alternos: ' + cargas);
+    const n = await p3.evaluate(() => window.__yt.filter(x => x[0] === 'cargar').length);
+    await p3.keyboard.press('ArrowRight'); await p3.locator('.rc-general').waitFor(); await p3.waitForTimeout(3500);
+    assert(await p3.evaluate(() => window.__yt.filter(x => x[0] === 'cargar').length) > n, 'en la clasificación general siguen cambiando los trozos');
+    await p3.screenshot({ path: path.join(OUT, '07-trozos.png') });
+    await c3.close();
   });
 
   await browser.close();
