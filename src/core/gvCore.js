@@ -14,6 +14,7 @@ const { englishTitlesFromWikipedia } = require('./titulos');
 
 let RAWG_DEFAULT_KEY = '';   // viene de .env.local al compilar (scripts/gen-keys.js)
 try { RAWG_DEFAULT_KEY = require('./keys').RAWG_KEY || ''; } catch {}
+const { elegirMetacritic } = require('./metacritic');
 
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS plataformas (
@@ -66,6 +67,9 @@ const MIGRATIONS = {
     ['prestadoUsuario', 'TEXT'],
     ['historialPrestamos', 'TEXT'],   // JSON: [{ a, au, desde, hasta }] — préstamos ya devueltos
     ['sinFinal', 'INTEGER'],          // 1 = no se «termina» (Mario Kart, Smash…): no cuenta para la pila
+    ['metacritic', 'INTEGER'],        // nota de Metacritic (0–100), vía RAWG
+    ['metacriticFetched', 'TEXT'],    // cuándo se buscó (aunque no se encontrara): no se vuelve a buscar
+    ['metacriticNombre', 'TEXT'],     // a qué juego de RAWG corresponde la nota
   ],
   deseos: [],
   accesorios: [],
@@ -76,13 +80,13 @@ const PLAT_FIELDS = ['nombre', 'marca', 'modelo', 'tipo', 'fechaAdquisicion', 'f
   'unidadesVendidas', 'comentarios', 'imagenes', 'unidades'];
 const JUEGO_FIELDS = ['plataformaId', 'nombre', 'precio', 'genero', 'numeroDeJugadores', 'modoDeJuego',
   'desarrolladora', 'fechaAdquisicion', 'fechaLanzamiento', 'region', 'idiomas', 'estado', 'comentarios',
-  'imagenes', 'valoracion', 'prestadoA', 'fechaPrestamo', 'unidades', 'tituloOriginal', 'prestadoUsuario'];
+  'imagenes', 'valoracion', 'prestadoA', 'fechaPrestamo', 'unidades', 'tituloOriginal', 'prestadoUsuario', 'metacritic'];
 const ACC_FIELDS = ['plataformaId', 'nombre', 'tipo', 'unidades', 'precio', 'estado', 'fechaAdquisicion',
   'comentarios', 'imagenes'];
 const DESEO_FIELDS = ['nombre', 'plataforma', 'genero', 'desarrolladora', 'fechaLanzamiento', 'precioEstimado',
   'prioridad', 'url', 'notas', 'imagenes', 'rawgId'];
 const NUMERIC = new Set(['precio', 'precioSalida', 'precioAmerica', 'precioAsia', 'numeroDeJugadores',
-  'valoracion', 'plataformaId', 'precioEstimado', 'prioridad', 'unidades']);
+  'valoracion', 'plataformaId', 'precioEstimado', 'prioridad', 'unidades', 'metacritic']);
 
 // Normaliza un valor de formulario para la BD
 function clean(field, v) {
@@ -215,10 +219,28 @@ function createCore({ SQL, bytes, persist = () => {}, http = null, onChange = ()
   const hltb = http ? createHltb(http, log) : null;
   const ventas = http ? createVentas(http, log) : null;
 
+  const rawgKey = () => (one("SELECT value FROM config WHERE key='rawg_api_key'") || {}).value || RAWG_DEFAULT_KEY;
+  // Nota de Metacritic (RAWG la trae en la búsqueda). null = no encontrado con seguridad
+  async function fetchMetacriticFor(juego) {
+    if (!http) throw new Error('Sin conexión a internet en esta plataforma');
+    const key = rawgKey(); if (!key) throw new Error('Sin clave de RAWG');
+    const buscar = async q => {
+      const r = await http(`https://api.rawg.io/api/games?key=${encodeURIComponent(key)}&search=${encodeURIComponent(q)}&page_size=8`, { method: 'GET', headers: { Accept: 'application/json' } });
+      if (r.status !== 200) throw new Error('RAWG ' + r.status);
+      return JSON.parse(r.text).results || [];
+    };
+    let res = elegirMetacritic(await buscar(searchName(juego)), juego);
+    if (!res && juego.tituloOriginal && juego.tituloOriginal !== juego.nombre) res = elegirMetacritic(await buscar(juego.nombre), juego);
+    return res;
+  }
+  function saveMetacritic(id, r) {
+    run(`UPDATE juegos SET metacritic=?,metacriticNombre=?,metacriticFetched=datetime('now') WHERE id=?`, [r && r.score != null ? r.score : null, r ? r.nombre : null, id]);
+  }
+
   async function rawgNames(nombre) {
     if (!http) return [];
     try {
-      const key = (one("SELECT value FROM config WHERE key='rawg_api_key'") || {}).value || RAWG_DEFAULT_KEY;
+      const key = rawgKey();
       const r = await http(`https://api.rawg.io/api/games?key=${encodeURIComponent(key)}&search=${encodeURIComponent(nombre)}&page_size=3`, { method: 'GET', headers: { Accept: 'application/json' } });
       if (r.status !== 200) return [];
       const j = JSON.parse(r.text);
@@ -300,14 +322,33 @@ function createCore({ SQL, bytes, persist = () => {}, http = null, onChange = ()
     }
     working = false;
   }
-  function scheduleEnrich(id, { hltb: doH = true, ventas: doV = true } = {}) {
+  function scheduleEnrich(id, { hltb: doH = true, ventas: doV = true, meta: doM = true } = {}) {
     if (!http) return;
     enqueue(async () => {
       const j = one('SELECT * FROM juegos WHERE id=?', [id]);
       if (!j) return;
+      if (doM && j.metacriticFetched == null) { try { saveMetacritic(id, await fetchMetacriticFor(j)); onChange({ type: 'juego', id }); dirty(); } catch (e) { log('[Metacritic] auto:', e.message); } }
       if (doH) { try { saveHltb(id, await fetchHltbFor(j)); onChange({ type: 'juego', id }); dirty(); } catch (e) { log('[HLTB] auto:', e.message); } }
       if (doV) { try { saveVentas(id, await fetchVentasFor(j)); onChange({ type: 'juego', id }); dirty(); } catch (e) { log('[Ventas] auto:', e.message); } }
     });
+  }
+
+  // Juegos que nunca se buscaron en Metacritic (los dados de alta con una versión anterior): poco a poco, en segundo plano
+  let rellenando = false;
+  function rellenarMetacritic() {
+    if (!http || rellenando || !rawgKey()) return 0;
+    const ids = all('SELECT id FROM juegos WHERE metacriticFetched IS NULL ORDER BY id').map(r => r.id);
+    if (!ids.length) return 0;
+    rellenando = true;
+    log(`[Metacritic] buscando la nota de ${ids.length} juegos`);
+    ids.forEach((id, k) => enqueue(async () => {
+      try {
+        const j = one('SELECT * FROM juegos WHERE id=?', [id]);
+        if (j && j.metacriticFetched == null) { saveMetacritic(id, await fetchMetacriticFor(j)); onChange({ type: 'juego', id }); dirty(); }
+      } catch (e) { log('[Metacritic] relleno:', e.message); }
+      finally { if (k === ids.length - 1) rellenando = false; }
+    }));
+    return ids.length;
   }
 
   // ── Operaciones ──────────────────────────────────────────────────────────
@@ -367,6 +408,7 @@ function createCore({ SQL, bytes, persist = () => {}, http = null, onChange = ()
       if (!d || !String(d.nombre || '').trim()) throw new Error('El nombre es obligatorio');
       if (!d.plataformaId || !one('SELECT id FROM plataformas WHERE id=?', [Number(d.plataformaId)])) throw new Error('Plataforma no válida');
       const id = insertRow('juegos', JUEGO_FIELDS, d);
+      if (d.metacritic != null && d.metacritic !== '') run(`UPDATE juegos SET metacriticFetched=datetime('now'),metacriticNombre=? WHERE id=?`, [d.metacriticNombre || null, id]);   // ya vino de RAWG al elegirlo
       if (d.autoEnrich !== false) scheduleEnrich(id);
       return one('SELECT * FROM juegos WHERE id=?', [id]);
     },
@@ -376,9 +418,12 @@ function createCore({ SQL, bytes, persist = () => {}, http = null, onChange = ()
       if (!before) throw new Error('El juego no existe');
       d = { ...before, ...d };                                   // lo que no llega del formulario se conserva
       updateRow('juegos', JUEGO_FIELDS, d);
+      if (clean('metacritic', d.metacritic) !== (before.metacritic ?? null)) run(`UPDATE juegos SET metacriticFetched=datetime('now'),metacriticNombre=NULL WHERE id=?`, [d.id]);   // puesta a mano: no se vuelve a buscar
       // Si cambia el nombre o el título original, los datos de duración/ventas ya no valen
       if (before && (clean('nombre', d.nombre) !== before.nombre || clean('tituloOriginal', d.tituloOriginal) !== (before.tituloOriginal ?? null))) {
         run('UPDATE juegos SET hltbMain=NULL,hltbExtra=NULL,hltbComplete=NULL,hltbName=NULL,hltbFetched=NULL,ventasTotal=NULL,ventasJson=NULL,ventasFetched=NULL,tituloIngles=NULL WHERE id=?', [d.id]);
+        // la nota de Metacritic también es de otro juego, salvo que se haya puesto a mano en el formulario
+        if ((d.metacritic ?? null) === (before.metacritic ?? null)) run('UPDATE juegos SET metacritic=NULL,metacriticNombre=NULL,metacriticFetched=NULL WHERE id=?', [d.id]);
         scheduleEnrich(d.id);
       }
       return one('SELECT * FROM juegos WHERE id=?', [d.id]);
@@ -422,6 +467,18 @@ function createCore({ SQL, bytes, persist = () => {}, http = null, onChange = ()
         return { ok: true, changed, ...r };
       } catch (e) { return { ok: false, error: netMsg('HowLongToBeat', e) }; }
     },
+    'j:metacriticFetch': async ({ id } = {}) => {
+      const j = one('SELECT * FROM juegos WHERE id=?', [Number(id)]);
+      if (!j) return { ok: false, error: 'El juego no existe' };
+      try {
+        const r = await fetchMetacriticFor(j);
+        saveMetacritic(j.id, r);
+        dirty();
+        if (!r || r.score == null) return { ok: false, notFound: true, error: r ? `RAWG no tiene nota de Metacritic para «${r.nombre}»` : `«${j.nombre}» no aparece en RAWG con seguridad` };
+        return { ok: true, metacritic: r.score, nombre: r.nombre };
+      } catch (e) { return { ok: false, error: netMsg('RAWG', e) }; }
+    },
+    'j:metacriticRellenar': () => ({ ok: true, pendientes: rellenarMetacritic() }),
     'j:ventasFetch': async ({ id, nombre } = {}) => {
       const j = one('SELECT * FROM juegos WHERE id=?', [Number(id)]) || { id, nombre };
       if (nombre) j.nombre = nombre;
@@ -506,7 +563,7 @@ function createCore({ SQL, bytes, persist = () => {}, http = null, onChange = ()
     'data:export': () => exportData(),
     // Sincronización con la cuenta: la colección entera sube / baja tal cual (no marca cambios pendientes)
     'sync:export': () => exportData(),
-    'sync:import': obj => ({ ok: true, ...importColeccion(obj, { replace: true, todo: true }) }),
+    'sync:import': obj => { const r = importColeccion(obj, { replace: true, todo: true }); despuesRellenar(5000); return { ok: true, ...r }; },
     'data:import': (obj, opts) => ({ ok: true, ...importColeccion(obj, opts || { replace: true }) }),
     // Borrar la colección (todo o por partes). Los juegos pertenecen a una plataforma:
     // borrar plataformas implica borrar también sus juegos. Los ajustes se conservan.
@@ -542,7 +599,11 @@ function createCore({ SQL, bytes, persist = () => {}, http = null, onChange = ()
     return r;
   }
 
-  return { db, isNew, all, one, run, handle, handlers, importColeccion, exportData, scheduleEnrich, _queue: queue };
+  // al arrancar, y tras bajar la colección de la cuenta, se buscan las notas que falten (sin prisa)
+  let tRell = null;
+  function despuesRellenar(ms) { if (!http) return; clearTimeout(tRell); tRell = setTimeout(() => { try { rellenarMetacritic(); } catch (e) { log('[Metacritic]', e.message); } }, ms); if (tRell && tRell.unref) tRell.unref(); }
+  despuesRellenar(20000);
+  return { db, isNew, all, one, run, handle, handlers, importColeccion, exportData, scheduleEnrich, rellenarMetacritic, _queue: queue };
 }
 
 module.exports = { createCore, clean, SCHEMA };

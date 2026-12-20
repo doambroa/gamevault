@@ -13,6 +13,7 @@ import { useSort, SortTh } from '../../utils/useSort';
 import { searchGames } from '../../utils/rawg';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { DuracionTh, DuracionCell } from '../../components/Duracion';
+import Metacritic from '../../components/Metacritic';
 import ImportDuracionesModal from './ImportDuracionesModal';
 
 const VISTA_KEY = 'gv_juegos_vista';
@@ -20,8 +21,11 @@ const MODO_KEY = 'gv_juegos_modo';
 const loadModo = () => { try { return localStorage.getItem(MODO_KEY) === 'lista' ? 'lista' : 'cuadricula'; } catch { return 'cuadricula'; } };
 const ORDENES = [
   ['nombre', 'Nombre'], ['fechaLanzamiento', 'Lanzamiento'], ['fechaAdquisicion', 'Adquisición'], ['precio', 'Precio'],
-  ['valoracion', 'Mi nota'], ['hltbMain', 'Duración (historia)'], ['hltbComplete', 'Duración (100%)'],
+  ['valoracion', 'Mi nota'], ['metacritic', 'Nota Metacritic'], ['hltbMain', 'Duración (historia)'], ['hltbComplete', 'Duración (100%)'],
 ];
+// Filtro por nota de Metacritic
+const META_FILTROS = [['', 'Todas'], ['90', '90 o más'], ['80', '80 o más'], ['75', '75 o más (verde)'], ['50', '50 o más'], ['sin', 'Sin nota']];
+const pasaMeta = (j, f) => (!f ? true : f === 'sin' ? j.metacritic == null : j.metacritic != null && Number(j.metacritic) >= Number(f));
 const loadVista = () => { try { return localStorage.getItem(VISTA_KEY) === 'todos' ? 'todos' : 'plataforma'; } catch { return 'plataforma'; } };
 
 const api = window.api;
@@ -69,8 +73,9 @@ export default function JuegosPage() {
   // Créditos Finales: qué juegos de la colección están terminados
   const cf = useCreditos();
   const [filtroCF, setFiltroCF] = useState(() => new URLSearchParams(location.search).get('cf') || '');            // '' | 'si' | 'no'
+  const [filtroMeta, setFiltroMeta] = useState(() => new URLSearchParams(location.search).get('meta') || '');
   const visibles = React.useMemo(() => (!filtroCF || !cf.disponible ? juegos
-    : juegos.filter(j => (findCredito(cf.idx, j)?.e === 'terminado') === (filtroCF === 'si'))), [juegos, filtroCF, cf]);
+    : juegos.filter(j => (findCredito(cf.idx, j)?.e === 'terminado') === (filtroCF === 'si'))).filter(j => pasaMeta(j, filtroMeta)), [juegos, filtroCF, cf, filtroMeta]);
   const { sorted, sortKey, sortDir, toggle, setSort } = useSort(visibles, 'nombre');
   const [modo, setModoState] = useState(loadModo);
   const pleg = useCollapse('juegos');         // cuadrícula de carátulas | tabla
@@ -102,11 +107,11 @@ export default function JuegosPage() {
   const sf = k => e => setFilters(f => ({...f, [k]: e.target.value}));
   const clear = () => {
     setFilters({ busqueda:'', plataformaId:'', genero:'', estado:'', region:'', anio:'', desarrolladora:'', prestado:'' });
-    setFiltroCF('');
+    setFiltroCF(''); setFiltroMeta('');
     // Limpiar URL si venía con ?prestados=1
     if (location.search) navigate('/juegos', { replace: true });
   };
-  const hasF  = Object.values(filters).some(Boolean) || !!filtroCF;
+  const hasF  = Object.values(filters).some(Boolean) || !!filtroCF || !!filtroMeta;
 
   const save = async data => {
     if (editItem) await api.juegos.update({ id: editItem.id, ...data });
@@ -192,6 +197,7 @@ export default function JuegosPage() {
     filters.plataformaId && { label:`Plataforma filtrada`,               color:'default' },
     filters.prestado     && { label:'Solo prestados',                    color:'gold' },
     filtroCF             && { label: filtroCF === 'si' ? 'Terminados' : 'Sin terminar', color:'green' },
+    filtroMeta           && { label: filtroMeta === 'sin' ? 'Sin nota Metacritic' : `Metacritic ≥ ${filtroMeta}`, color:'green' },
   ].filter(Boolean);
 
   return (
@@ -289,6 +295,9 @@ export default function JuegosPage() {
             Solo prestados
           </label>
         </div>
+        <Select label="Metacritic" value={filtroMeta} onChange={e => setFiltroMeta(e.target.value)} style={{minWidth:120}} aria-label="Filtrar por nota de Metacritic">
+          {META_FILTROS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </Select>
         {cf.disponible && (
           <Select label="Créditos Finales" value={filtroCF} onChange={e => setFiltroCF(e.target.value)} style={{minWidth:120}}>
             <option value="">Todos</option>
@@ -336,7 +345,7 @@ export default function JuegosPage() {
         {modo === 'cuadricula' && (
           <div className="ordenar">
             <ArrowUpDown size={13}/>
-            <select className="field-input field-select" value={sortKey} onChange={e => setSort(e.target.value, sortDir)} aria-label="Ordenar por">
+            <select className="field-input field-select" value={sortKey} onChange={e => setSort(e.target.value, ['metacritic', 'valoracion'].includes(e.target.value) ? 'desc' : sortDir)} aria-label="Ordenar por">
               {ORDENES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </select>
             <button className="icon-btn" onClick={() => setSort(sortKey, sortDir === 'asc' ? 'desc' : 'asc')} title={sortDir === 'asc' ? 'Ascendente' : 'Descendente'}>{sortDir === 'asc' ? '↑' : '↓'}</button>
@@ -394,6 +403,7 @@ export default function JuegosPage() {
                   <SortTh label="Adquisición"    field="fechaAdquisicion" {...thP}/>
                   <SortTh label="Precio"         field="precio"           {...thP}/>
                   <SortTh label="Nota"           field="valoracion"       {...thP}/>
+                  <SortTh label="Metacritic"     field="metacritic"       {...thP}/>
                   <DuracionTh sortKey={sortKey} sortDir={sortDir} setSort={setSort}/>
                   <SortTh label="Prestado"       field="prestadoA"        {...thP}/>
                   <SortTh label="Comentarios"    field="comentarios"      {...thP}/>
@@ -452,6 +462,10 @@ export default function JuegosPage() {
                           {j.valoracion
                             ? <span style={{color:'var(--gold)',fontWeight:600}}>{j.valoracion}<span style={{color:'var(--text-3)',fontWeight:400}}>/10</span></span>
                             : <span style={{color:'var(--text-3)'}}>—</span>}
+                        </td>
+                        {/* Metacritic */}
+                        <td style={{whiteSpace:'nowrap'}}>
+                          {j.metacritic != null ? <Metacritic nota={j.metacritic}/> : <span style={{color:'var(--text-3)',fontFamily:'var(--font-m)',fontSize:12}}>—</span>}
                         </td>
                         {/* Duración HLTB */}
                         <td style={{fontFamily:'var(--font-m)',fontSize:11,whiteSpace:'nowrap'}}

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Image, Loader, Search } from 'lucide-react';
 import { Modal, Input, Select, Textarea, Btn, ImgThumbs, CoverPicker } from '../../components/ui/index';
 import { searchGames, rawgToJuego, getGameDetails, getGameScreenshots, PLATAFORMA_RAWG } from '../../utils/rawg';
+import Metacritic from '../../components/Metacritic';
 import { claveConsola } from '../../data/consolas';
 import { parseImgs } from '../../utils/imgSrc';
 
@@ -12,7 +13,7 @@ const MODOS    = ['Un jugador','Multijugador local','Multijugador online','Coope
 const EMPTY    = {plataformaId:'',nombre:'',precio:'',genero:'',numeroDeJugadores:'',
   modoDeJuego:'',desarrolladora:'',fechaAdquisicion:'',fechaLanzamiento:'',
   region:'',idiomas:'',estado:'',comentarios:'',imagenes:[],
-  valoracion:'',prestadoA:'',fechaPrestamo:'',unidades:1,tituloOriginal:'',prestadoUsuario:''};
+  valoracion:'',prestadoA:'',fechaPrestamo:'',unidades:1,tituloOriginal:'',prestadoUsuario:'',metacritic:''};
 
 export default function JuegoForm({open, initial, onClose, onSave, plataformas=[], plataformaId, lockPlataforma}) {
   const [f, setF]             = useState(EMPTY);
@@ -104,6 +105,8 @@ export default function JuegoForm({open, initial, onClose, onSave, plataformas=[
         fechaLanzamiento: data.fechaLanzamiento || v.fechaLanzamiento,
         imagenes:         imagenes.length ? imagenes : v.imagenes,
         comentarios:      v.comentarios || (details.description_raw||'').slice(0, 200),
+        // la nota de Metacritic viene con el juego elegido en RAWG
+        ...(Number.isFinite(details.metacritic) ? { metacritic: details.metacritic, metacriticNombre: details.name } : {}),
       }));
     } catch (e) {
       console.error('Error fetching game details:', e);
@@ -283,6 +286,17 @@ export default function JuegoForm({open, initial, onClose, onSave, plataformas=[
                     onClick={() => setF(v=>({...v,valoracion:''}))}>✕</button>
                 </span>
               )}
+            </div>
+          </div>
+
+          {/* Nota de Metacritic: llega sola al elegir el juego de la lista de RAWG o se busca después; se puede poner a mano */}
+          <div className="field jf-meta">
+            <label className="field-label" htmlFor="jf-metacritic">Nota de Metacritic</label>
+            <div style={{ display:'flex', alignItems:'center', gap:10 }}>
+              <input id="jf-metacritic" className="field-input" type="number" min="0" max="100" inputMode="numeric" placeholder="—" style={{ width:90 }}
+                value={f.metacritic ?? ''} onChange={e => { const n = e.target.value === '' ? '' : Math.max(0, Math.min(100, parseInt(e.target.value, 10) || 0)); setF(v => ({ ...v, metacritic: n })); }}/>
+              {f.metacritic !== '' && f.metacritic != null && <Metacritic nota={f.metacritic}/>}
+              <span style={{ fontSize:11, color:'var(--text-3)' }}>{f.metacritic !== '' && f.metacritic != null ? 'De 0 a 100' : 'Si la dejas vacía, se busca sola'}</span>
             </div>
           </div>
 

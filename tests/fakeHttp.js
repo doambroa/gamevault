@@ -46,6 +46,17 @@ module.exports = async function fakeHttp(url, opts = {}) {
     const k = Object.keys(WIKI).find(k => WIKI[k][0] === t);
     return { status: 200, text: JSON.stringify({ query: { pages: { 1: { title: t, langlinks: k ? [{ '*': WIKI[k][1] }] : [] } } } }) };
   }
-  if (u.hostname === 'api.rawg.io') return { status: 200, text: '{"results":[]}' };
+  if (u.hostname === 'api.rawg.io') {
+    // búsqueda de RAWG (con la nota de Metacritic en «metacritic»)
+    const q = (u.searchParams.get('search') || '').toLowerCase();
+    const RAWG = [
+      { id: 432, name: 'Grand Theft Auto: San Andreas', metacritic: 95, released: '2004-10-26' },
+      { id: 3070, name: 'Grand Theft Auto: San Andreas – The Definitive Edition', metacritic: null, released: '2021-11-11' },
+      { id: 28, name: 'Mario Kart 8 Deluxe', metacritic: 92, released: '2017-04-28' },
+      { id: 99, name: 'The Simpsons Game', metacritic: 70, released: '2007-10-30' },
+    ];
+    const results = q ? RAWG.filter(g => g.name.toLowerCase().split(/[:–]/)[0].trim().split(' ').every(w => q.includes(w))) : [];
+    return { status: 200, text: JSON.stringify({ results }) };
+  }
   return { status: 404, text: '' };
 };

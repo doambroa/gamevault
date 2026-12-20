@@ -553,3 +553,107 @@ test('Importar colección borra la marca de imágenes por defecto (para que la i
   c.importColeccion(INITIAL, { replace: true });
   assert.equal(await c.handle('cfg:get', 'imgsPorDefecto'), null);
 });
+
+// ── Metacritic (vía RAWG) ────────────────────────────────────────────────────
+const { elegirMetacritic, colorMetacritic } = require('../src/core/metacritic');
+const R = (id, name, metacritic, released) => ({ id, name, metacritic, released });
+
+test('Metacritic: elige el juego exacto y no otro de nombre parecido', () => {
+  const res = [R(1, 'Hollow Knight: Silksong', null, '2025-09-04'), R(2, 'Hollow Knight', 88, '2017-02-24')];
+  assert.deepEqual(elegirMetacritic(res, { nombre: 'Hollow Knight' }), { score: 88, nombre: 'Hollow Knight', rawgId: 2 });
+  // números romanos = arábigos, sin acentos ni signos
+  assert.equal(elegirMetacritic([R(3, 'Final Fantasy VII', 92, '1997-01-31')], { nombre: 'Final Fantasy 7' }).score, 92);
+  assert.equal(elegirMetacritic([R(4, 'Pokémon Legends: Arceus', 83, '2022-01-28')], { nombre: 'Pokemon Legends Arceus' }).score, 83);
+  // coletillas: «Remastered», «Deluxe»… con el año que cuadra
+  assert.equal(elegirMetacritic([R(5, 'Mario Kart 8 Deluxe', 92, '2017-04-28')], { nombre: 'Mario Kart 8', fechaLanzamiento: '2017-04-28' }).score, 92, 'el de 2017 es el Deluxe');
+  assert.equal(elegirMetacritic([R(5, 'Mario Kart 8 Deluxe', 92, '2017-04-28')], { nombre: 'Mario Kart 8', fechaLanzamiento: '2014-05-30' }), null, 'el de Wii U (2014) no es el Deluxe');
+  assert.equal(elegirMetacritic([R(6, 'Dark Souls: Remastered', 84, '2018-05-24')], { nombre: 'Dark Souls Remastered', fechaLanzamiento: '2018-05-25' }).score, 84);
+  // título original (el que el usuario escribió en «Título original»)
+  assert.equal(elegirMetacritic([R(7, 'The Simpsons Game', 70, '2007-10-30')], { nombre: 'Los Simpson: el videojuego', tituloOriginal: 'The Simpsons Game' }).score, 70);
+  // nada claro → null (mejor sin nota que con la de otro)
+  assert.equal(elegirMetacritic([R(8, 'Zelda II: The Adventure of Link', 73, '1987-01-14')], { nombre: 'Zelda' }), null);
+  assert.equal(elegirMetacritic([], { nombre: 'Lo que sea' }), null);
+  // mismo nombre, distinto año (remake): se prefiere el del año que cuadra
+  const re = [R(9, 'Resident Evil 4', 93, '2023-03-24'), R(10, 'Resident Evil 4', 96, '2005-01-11')];
+  assert.equal(elegirMetacritic(re, { nombre: 'Resident Evil 4', fechaLanzamiento: '2005-01-11' }).score, 96);
+  assert.equal(elegirMetacritic(re, { nombre: 'Resident Evil 4', fechaLanzamiento: '2023-03-24' }).score, 93);
+  // otra entrega de la saga no vale; el mismo nombre exacto sí, aunque la fecha de la colección esté mal
+  const bg = [R(12, "Baldur's Gate III", 97, '2023-08-03'), R(13, "Baldur's Gate", 91, '1998-12-21')];
+  assert.equal(elegirMetacritic(bg, { nombre: "Baldur's Gate 3", fechaLanzamiento: '1998-12-21' }).score, 97);
+  assert.equal(elegirMetacritic([R(14, 'Monaco 2', null, '2025-04-10')], { nombre: 'Monaco', fechaLanzamiento: '2025-04-10' }), null);
+  assert.equal(elegirMetacritic([R(15, '8-Bit Bayonetta', null, '2015-04-01')], { nombre: 'Bayonetta', fechaLanzamiento: '2015-01-01' }), null);
+  // RAWG con una ficha duplicada sin nota: gana la que cuadra por año
+  const oot = [R(16, 'The Legend of Zelda: Ocarina of Time', null, null), R(17, 'The Legend of Zelda: Ocarina of Time (1998)', 99, '1998-11-21')];
+  assert.equal(elegirMetacritic(oot, { nombre: 'The Legend of Zelda: Ocarina of Time', fechaLanzamiento: '1998-11-21' }).score, 99);
+  // juego que RAWG conoce pero sin nota
+  assert.deepEqual(elegirMetacritic([R(11, 'Juego Raro', null, '2020-01-01')], { nombre: 'Juego raro' }), { score: null, nombre: 'Juego Raro', rawgId: 11 });
+  assert.deepEqual([colorMetacritic(88), colorMetacritic(75), colorMetacritic(74), colorMetacritic(50), colorMetacritic(49), colorMetacritic(null)], ['verde', 'verde', 'amarillo', 'amarillo', 'rojo', null]);
+});
+
+function fakeRawg(tabla) {
+  const calls = [];
+  const http = async url => {
+    calls.push(url);
+    const u = new URL(url);
+    if (u.hostname !== 'api.rawg.io') return { status: 404, text: '' };
+    const q = u.searchParams.get('search').toLowerCase();
+    return { status: 200, text: JSON.stringify({ results: tabla[q] || [] }) };
+  };
+  return { http, calls };
+}
+const espera = ms => new Promise(r => setTimeout(r, ms));
+
+test('Metacritic: al dar de alta un juego se busca su nota sola; si llega de RAWG al elegirlo, no se vuelve a buscar', async () => {
+  const { http, calls } = fakeRawg({ 'super mario 64': [R(1, 'Super Mario 64', 94, '1996-06-23')] });
+  const core = mk({ http });
+  core.run("INSERT OR REPLACE INTO config(key,value) VALUES('rawg_api_key','k')");
+  const p = await core.handle('p:create', { nombre: 'Nintendo 64' });
+  const a = await core.handle('j:create', { plataformaId: p.id, nombre: 'Super Mario 64', fechaLanzamiento: '1996-06-23' });
+  const b = await core.handle('j:create', { plataformaId: p.id, nombre: 'Zelda OoT', metacritic: 99, metacriticNombre: 'The Legend of Zelda: Ocarina of Time' });
+  assert.ok((await core.handle('j:one', b.id)).metacriticFetched, 'la de RAWG cuenta como buscada');
+  for (let i = 0; i < 60 && (await core.handle('j:one', a.id)).metacritic == null; i++) await espera(100);
+  const ja = await core.handle('j:one', a.id);
+  assert.equal(ja.metacritic, 94); assert.equal(ja.metacriticNombre, 'Super Mario 64'); assert.ok(ja.metacriticFetched);
+  await espera(1500);
+  assert.equal(calls.filter(u => /api.rawg.io/.test(u) && /Zelda/i.test(decodeURIComponent(u))).length, 0, 'Zelda no se busca en RAWG');
+  assert.equal((await core.handle('j:one', b.id)).metacritic, 99);
+});
+
+test('Metacritic: rellenar los juegos antiguos (una vez) y la nota puesta a mano no se pisa', async () => {
+  const { http, calls } = fakeRawg({ 'halo': [R(1, 'Halo: Combat Evolved', 97, '2001-11-15'), R(2, 'Halo', 97, '2001-11-15')], 'desconocido': [] });
+  const core = mk({ http });
+  core.run("INSERT OR REPLACE INTO config(key,value) VALUES('rawg_api_key','k')");
+  const p = await core.handle('p:create', { nombre: 'Xbox' });
+  // como si vinieran de una versión anterior: sin buscar
+  core.run("INSERT INTO juegos(plataformaId,nombre,imagenes) VALUES(?,?,?)", [p.id, 'Halo', '[]']);
+  core.run("INSERT INTO juegos(plataformaId,nombre,imagenes) VALUES(?,?,?)", [p.id, 'Desconocido', '[]']);
+  assert.equal((await core.handle('j:metacriticRellenar')).pendientes, 2);
+  for (let i = 0; i < 60 && core.all('SELECT id FROM juegos WHERE metacriticFetched IS NULL').length; i++) await espera(100);
+  const [h, d] = core.all('SELECT * FROM juegos ORDER BY id');
+  assert.equal(h.metacritic, 97); assert.equal(d.metacritic, null); assert.ok(d.metacriticFetched, 'no encontrado también queda apuntado');
+  const n = calls.length;
+  assert.equal((await core.handle('j:metacriticRellenar')).pendientes, 0, 'no se repite');
+  // a mano
+  await core.handle('j:update', { id: d.id, metacritic: 61 });
+  const d2 = await core.handle('j:one', d.id);
+  assert.equal(d2.metacritic, 61); assert.ok(d2.metacriticFetched);
+  // cambiar el nombre borra la nota buscada (era de otro juego) y se vuelve a buscar
+  await core.handle('j:update', { id: h.id, nombre: 'Desconocido' });
+  for (let i = 0; i < 60 && (await core.handle('j:one', h.id)).metacriticFetched == null; i++) await espera(100);
+  assert.equal((await core.handle('j:one', h.id)).metacritic, null);
+  assert.ok(calls.length > n);
+  // botón «Actualizar» del detalle
+  const r = await core.handle('j:metacriticFetch', { id: d.id });
+  assert.equal(r.ok, false); assert.ok(r.notFound);
+});
+
+test('Metacritic: la nota viaja con la colección (exportar / sincronizar)', async () => {
+  const core = mk();
+  const p = await core.handle('p:create', { nombre: 'Switch' });
+  await core.handle('j:create', { plataformaId: p.id, nombre: 'Hades', metacritic: 93, autoEnrich: false });
+  const exp = await core.handle('sync:export');
+  const otro = mk();
+  await otro.handle('sync:import', exp);
+  const j = otro.all('SELECT * FROM juegos')[0];
+  assert.equal(j.metacritic, 93); assert.ok(j.metacriticFetched);
+});

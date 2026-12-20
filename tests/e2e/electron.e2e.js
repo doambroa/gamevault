@@ -257,12 +257,45 @@ const assert = (c, m) => { if (!c) throw new Error(m || 'assert'); };
     const row = page.locator('tr', { has: page.locator('td.td-name', { hasText: 'Mario Kart 8 Deluxe: Booster Course' }) });
     await row.getByText('12h / 20h / 50h').waitFor({ timeout: 15000 });
   });
+  await check('Metacritic: la nota se busca sola (GTA SA 95 en verde), sin nota si no es seguro; ordenar por nota y filtro', async () => {
+    const gta = page.locator('tr', { has: page.locator('td.td-name', { hasText: 'Grand Theft Auto: San Andreas' }) }).first();
+    await gta.locator('.mc', { hasText: '95' }).waitFor({ timeout: 20000 });
+    assert(await gta.locator('.mc.mc-verde').count() === 1, 'color verde');
+    assert(await page.locator('th', { hasText: 'Metacritic' }).count() >= 1, 'columna Metacritic');
+    const notas = () => page.evaluate(() => [...document.querySelectorAll('tbody tr')].map(tr => { const m = tr.querySelector('.mc'); return m ? Number(m.textContent) : null; }));
+    // ordenar por la columna: las que tienen nota, de mayor a menor; las que no, al final
+    const th = page.locator('th', { hasText: 'Metacritic' }).first();
+    await th.click(); await th.click(); await page.waitForTimeout(200);
+    const v = await notas();
+    const con = v.filter(x => x != null);
+    assert(con.length >= 1 && v.indexOf(null) === -1 || v.slice(v.indexOf(null)).every(x => x == null), 'sin nota al final: ' + v);
+    for (let i = 1; i < con.length; i++) assert(con[i - 1] >= con[i], 'de mayor a menor: ' + con);
+    // filtro
+    const f = page.locator('select[aria-label="Filtrar por nota de Metacritic"]');
+    await f.selectOption('90'); await page.waitForTimeout(250);
+    const v90 = await notas();
+    assert(v90.length >= 1 && v90.every(x => x != null && x >= 90), '≥ 90: ' + v90);
+    await shot('metacritic-90');
+    await f.selectOption('sin'); await page.waitForTimeout(250);
+    assert((await notas()).every(x => x == null), 'sin nota');
+    await f.selectOption(''); await page.waitForTimeout(200);
+    await page.locator('th', { hasText: 'Nombre' }).first().click();
+    // detalle del juego
+    await gta.locator('td.td-name').click();
+    await page.locator('.jp-meta .mc-lg', { hasText: '95' }).waitFor({ timeout: 5000 });
+    assert(/Ver en Metacritic/.test(await page.locator('.jp-meta').innerText()), 'enlace a Metacritic');
+    await shot('metacritic-detalle');
+    await page.locator('.jp-panel .jp-close').first().click();
+    await page.locator('.jp-panel.open, .jp-overlay.open').first().waitFor({ state: 'detached', timeout: 3000 }).catch(() => {});
+    await page.waitForTimeout(400);
+  });
   await check('Detalle: 71,5 M ventas + gráfica interactiva con tooltip al pasar el ratón', async () => {
     await page.locator('td.td-name', { hasText: 'Mario Kart 8 Deluxe: Booster Course' }).click();
     const panel = page.locator('.jp-panel');
     await panel.getByText('71,5 M').waitFor({ timeout: 15000 });
     const svg = panel.locator('svg[role="img"]');
     await svg.waitFor();
+    await svg.scrollIntoViewIfNeeded(); await page.waitForTimeout(200);   // la sección de Metacritic la deja más abajo
     const box = await svg.boundingBox();
     await page.mouse.move(box.x + box.width * 0.55, box.y + box.height * 0.5);
     await panel.getByText(/desde/).waitFor({ timeout: 3000 });

@@ -677,3 +677,13 @@ a{color:inherit;text-decoration:none}
 .jp-action-del:hover{background:rgba(230,57,70,.12)!important;border-color:rgba(230,57,70,.4)!important}
 .jf-formato{display:flex;width:100%}
 .jf-formato .seg-btn{flex:1;justify-content:center}
+
+/* Nota de Metacritic */
+.mc{display:inline-grid;place-items:center;min-width:26px;height:22px;padding:0 4px;border-radius:5px;font:800 12px/1 var(--font-m);color:#fff;letter-spacing:-.02em;flex:none}
+.mc-verde{background:#00ce7a;color:#06281a}
+.mc-amarillo{background:#ffbd3f;color:#2b1d00}
+.mc-rojo{background:#ff6874;color:#2d0306}
+.mc-xs{min-width:22px;height:18px;font-size:10.5px;border-radius:4px}
+.mc-lg{min-width:44px;height:38px;font-size:19px;border-radius:8px}
+.gcard-mc{position:absolute;right:8px;bottom:8px;box-shadow:0 2px 8px rgba(0,0,0,.45)}
+.gcard:has(.gcard-loan) .gcard-mc{bottom:34px}

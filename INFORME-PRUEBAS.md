@@ -1,5 +1,17 @@
 # GameVault — Informe de pruebas y errores corregidos
 
+## Versión 2.7.0 (20-12-2026)
+
+Unitarias 50/50 (nuevas: elegir la nota del juego correcto —nombre igual, romanos/arábigos, sin acentos ni «™», coletillas, título original, remakes por año, nunca otra entrega de la saga, ficha duplicada sin fecha—; alta con búsqueda sola; la que llega de RAWG no se vuelve a buscar; relleno de los antiguos una vez; nota a mano que no se pisa; cambiar el nombre vuelve a buscar; la nota viaja con la colección) · escritorio 46/46 (nueva: la nota se busca sola, verde, columna, ordenar de mayor a menor con los sin nota al final, filtro ≥ 90 y «Sin nota», detalle con la nota grande) · votación 17/17 · Telegram 22/22 · Android 16/16 · iPhone 9/9 · comunidad 31/43, los mismos 12 fallos que la versión anterior con los mismos datos (la copia de datos de prueba se rehízo con los de ahora, que han cambiado: préstamo de Mario Party borrado, perfil de Andrés Vieira quitado…).
+
+Repaso de las colecciones del servidor: 927 juegos, 491 con nota de Metacritic (el resto no la tiene en RAWG o no se pudo identificar con seguridad).
+
+Errores encontrados y corregidos (revisando a mano los 160 casos con nombre distinto):
+1. «Baldur's Gate 3» se quedaba con la nota del primer «Baldur's Gate» (91): ahora otra entrega de la saga no vale (y sale su 97).
+2. «Monaco» → «Monaco 2», «Bayonetta» → «8-Bit Bayonetta»: igual.
+3. «Ocarina of Time» cogía una ficha duplicada de RAWG sin nota en vez de «Ocarina of Time (1998)» (99).
+4. La sección nueva bajaba la gráfica de ventas del detalle y la prueba de la gráfica pasaba el ratón por donde ya no estaba (y dejaba la ficha abierta, haciendo fallar las demás).
+
 ## Switcherino Telegram 1.1.0 (20-12-2026)
 
 Telegram 22/22 (nuevas: aviso por mismo vídeo en un evento anterior, por mismo título con otro vídeo, dentro del mismo evento; sin aviso para un tema nuevo ni al reenviar el suyo; el programa responde en el grupo al mensaje y no repite el aviso al editarlo) · unitarias 46/46. Probado también con los datos reales: 6 temas del invierno ya salieron en otoño o verano.

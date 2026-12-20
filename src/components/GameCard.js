@@ -3,6 +3,7 @@ import { Gamepad2, BookOpen, Check, Clock, Star } from 'lucide-react';
 import { firstImg } from '../utils/imgSrc';
 import { fmtHours } from '../utils/hltb';
 import { ESTADO_CF } from '../community/creditos';
+import Metacritic from './Metacritic';
 
 /* Tarjeta de juego con la carátula bien grande. La usan «Juegos», el detalle de consola
  * y las colecciones de otras personas (ahí sin acciones). */
@@ -24,6 +25,7 @@ export default function GameCard({ juego, showPlat = false, credito = null, acti
           {juego.estado === 'Digital' && <span className="gcard-tag gcard-tag-dig">Digital</span>}
           {juego.unidades > 1 && <span className="gcard-tag">×{juego.unidades}</span>}
         </div>
+        {juego.metacritic != null && <span className="gcard-mc"><Metacritic nota={juego.metacritic}/></span>}
         {juego.prestadoA && <div className="gcard-loan"><BookOpen size={12}/> Lo tiene {juego.prestadoA}</div>}
         {actions && <div className="gcard-actions" onClick={e => e.stopPropagation()}>{actions}</div>}
       </div>

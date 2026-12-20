@@ -34,6 +34,13 @@ Las bases de datos de versiones anteriores se actualizan solas al abrir la 1.8 (
 
 ---
 
+## Novedades de la 2.7.0
+
+- **Nota de Metacritic en cada juego.** Se saca de RAWG (que la tiene de Metacritic). En el listado: columna «Metacritic» con sus colores (verde ≥ 75, amarillo 50–74, rojo < 50), la nota en la esquina de cada carátula, **ordenar por nota** (de mayor a menor) y **filtro** por nota mínima (90, 80, 75, 50) o «Sin nota». En el detalle del juego, la nota en grande, «Ver en Metacritic» y «Actualizar».
+  - Al dar de alta un juego eligiéndolo de la lista de RAWG, la nota llega con él; si no, se busca sola en segundo plano (como la duración). Se puede poner o corregir a mano en el formulario.
+  - Solo se acepta la nota si el juego es claramente ese: mismo nombre (sin mayúsculas, acentos, signos, «™», números romanos/arábigos) o casi, con el año a ±1; nunca otra entrega de la saga («Baldur's Gate» ≠ «Baldur's Gate 3»). Mejor sin nota que con la de otro juego.
+  - Los juegos que ya estaban se repasaron todos de una vez en el servidor; si a algún aparato le faltan notas (p. ej. por subir la colección desde una versión anterior), las busca solo en segundo plano.
+
 ## Novedades de Switcherino Telegram 1.1.0 (20-12-2026)
 
 - **Aviso de tema repetido.** Si alguien propone en el grupo un tema que ya salió en este evento o en uno anterior (mismo vídeo de YouTube, o mismo título aunque sea otro vídeo, sin contar coletillas como «(Official)» u «[OST]»), el programa le responde en el grupo: «El tema que acabas de proponer ya ha sido utilizado en el día "X" del evento "Y" para la sensación "Z"». Una sola vez por mensaje (aunque lo edite). El tema se apunta igualmente.

@@ -4,6 +4,7 @@ import { imgSrc, parseImgs, thumb } from '../../utils/imgSrc';
 import { X, Edit2, Trash2, Monitor, Calendar, Euro, Users, Globe, Tag, Info, ChevronLeft, ChevronRight, BookOpen, RefreshCw, Copy } from 'lucide-react';
 import { Badge } from '../../components/ui/index';
 import VentasSection from './VentasSection';
+import MetacriticSection from './MetacriticSection';
 import { PrestarModal } from '../../community/ui';
 import { useCreditos, findCredito, estrellas, ESTADO_CF } from '../../community/creditos';
 import { Trophy, ExternalLink, Maximize2 } from 'lucide-react';
@@ -244,6 +245,9 @@ export default function JuegoPanel({ juego, plataforma, open, onClose, onEdit, o
               </p>
             )}
           </div>
+
+          {/* Nota de Metacritic */}
+          <MetacriticSection juego={juego} onUpdated={onRefresh}/>
 
           {/* Ventas totales (VGChartz) */}
           <VentasSection juego={juego} onUpdated={onRefresh}/>
