@@ -34,6 +34,10 @@ Las bases de datos de versiones anteriores se actualizan solas al abrir la 1.8 (
 
 ---
 
+## Novedades de Switcherino Telegram 1.1.0 (20-12-2026)
+
+- **Aviso de tema repetido.** Si alguien propone en el grupo un tema que ya salió en este evento o en uno anterior (mismo vídeo de YouTube, o mismo título aunque sea otro vídeo, sin contar coletillas como «(Official)» u «[OST]»), el programa le responde en el grupo: «El tema que acabas de proponer ya ha sido utilizado en el día "X" del evento "Y" para la sensación "Z"». Una sola vez por mensaje (aunque lo edite). El tema se apunta igualmente.
+
 ## Novedades de la 2.6.2
 
 - **Recap: el final, a lo grande.** El campeón (quien más días ha ganado) sale con corona, días ganados y votos totales, y sus miniaturas flotan y rebotan por la pantalla. Suena su tema más votado; si tiene varios empatados en el máximo de votos, van sonando trozos de 15 s de cada uno, enlazados con un fundido. Estadísticas detalladas de sus temas (del más votado al que menos, con día, votos y quién lo votó) y el resto de la clasificación de personas.

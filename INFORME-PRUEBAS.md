@@ -1,5 +1,11 @@
 # GameVault — Informe de pruebas y errores corregidos
 
+## Switcherino Telegram 1.1.0 (20-12-2026)
+
+Telegram 22/22 (nuevas: aviso por mismo vídeo en un evento anterior, por mismo título con otro vídeo, dentro del mismo evento; sin aviso para un tema nuevo ni al reenviar el suyo; el programa responde en el grupo al mensaje y no repite el aviso al editarlo) · unitarias 46/46. Probado también con los datos reales: 6 temas del invierno ya salieron en otoño o verano.
+
+Error encontrado y corregido: al comparar títulos se ignoraba todo lo que iba entre paréntesis, y «Winter (Ancient)» y «Winter (Nocturne of Ice)» de Stardew Valley salían como el mismo tema. Ahora solo se ignoran coletillas como «(Official)», «(HQ)» u «[OST]».
+
 ## Versión 2.6.2 (15-12-2026)
 
 Unitarias 46/46 · retos 28/28 · Telegram 20/20 · votación y recap 17/17.

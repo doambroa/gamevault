@@ -10,7 +10,7 @@ const readline = require('readline');
 const { execFileSync, spawn } = require('child_process');
 const { norm, tieneYoutube, aPayload, inicioHoyMadrid, horaMadrid, mandar } = require('./lib');
 
-const VERSION = '1.0.1';
+const VERSION = '1.1.0';
 const NOMBRE = 'SwitcherinoTelegram';
 const BASE = path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), '.local/share'), NOMBRE);
 const CFG = path.join(BASE, 'config.json');
@@ -134,6 +134,19 @@ async function servicio() {
         cfg.servidor = r.servidor; ultimoLatido = ahora;
         for (const x of lote) enviados.set(x.id, x.marca);
         for (const d of r.detalle || []) if (d.hecho !== 'ya') log(`${d.de} · día ${d.dia ?? '-'} · ${d.titulo || d.yt}: ${d.hecho}${d.motivo ? ' (' + d.motivo + ')' : ''}`);
+        // tema repetido (en este evento o en uno anterior): se responde en el grupo a su mensaje, una sola vez
+        const avisados = new Set(cfg.avisados || []);
+        for (const d of r.detalle || []) {
+          if (!d.aviso || !d.msg) continue;
+          const marcaAviso = d.msg + ':' + d.yt;
+          if (avisados.has(marcaAviso)) continue;
+          try {
+            await client.sendMessage(grupo, { message: d.aviso, replyTo: Number(d.msg) });
+            avisados.add(marcaAviso);
+            log(`Aviso de tema repetido a ${d.de}: día ${d.repetido?.dia} de «${d.repetido?.evento}»`);
+          } catch (e) { log('✘ No se pudo avisar del tema repetido: ' + (e.errorMessage || e.message)); }
+        }
+        cfg.avisados = [...avisados].slice(-300);
         ESTADO.ultimoEnvio = new Date().toISOString();
       }
       cfg.ultimoId = maxId;

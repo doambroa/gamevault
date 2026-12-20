@@ -40,14 +40,16 @@ const dias = Array.from({ length: 31 }, (_, i) => ({ t: `Frase del día ${i + 1}
 fs.writeFileSync(path.join(DATA, 'retos.json'), JSON.stringify({
   playlists: { inv: { id: 'inv', titulo: 'Invierno Festivo Switcherino', estacion: 'invierno', inicio: madrid(-2), estado: 'activo', dias,
     aportes: { 1: { soiber: { yt: 'AAAAAAAAAA1', url: 'https://youtu.be/AAAAAAAAAA1', titulo: 'Tema de Daniel', fecha: new Date(unixDia(-2) * 1000).toISOString() },
-      '~wario': { yt: 'IIIIIIIIII1', url: 'https://youtu.be/IIIIIIIIII1', titulo: 'Tema de Wario', fecha: new Date(unixDia(-2) * 1000).toISOString() } } } } },
+      '~wario': { yt: 'IIIIIIIIII1', url: 'https://youtu.be/IIIIIIIIII1', titulo: 'Tema de Wario', fecha: new Date(unixDia(-2) * 1000).toISOString() } } } },
+    ver: { id: 'ver', titulo: 'Veranito del amor', estacion: 'verano', inicio: madrid(-500), estado: 'terminado', dias: Array.from({ length: 31 }, (_, i) => ({ t: `Frase del verano ${i + 1}` })),
+      aportes: { 4: { '@peach_99': { yt: 'VVVVVVVVVV1', url: 'https://youtu.be/VVVVVVVVVV1', titulo: 'Gusty Garden Galaxy', fecha: '2024-07-04T12:00:00+02:00' } } } } },
   porras: {}, alias: { mariorojo: 'daisy86' },
 }));
 fs.writeFileSync(path.join(DATA, 'pending.json'), JSON.stringify({ ...(fs.existsSync(path.join(DATA, 'pending.json')) ? JSON.parse(fs.readFileSync(path.join(DATA, 'pending.json'))) : {}), '~wario': { display: 'Wario Konakona' } }));
 const SECRET = 'clave-de-prueba-123';
 fs.writeFileSync(path.join(DATA, 'telegram.json'), JSON.stringify({ clave: SECRET }));
 const FALSO = path.join(SRV, 'yt-falso.json');
-fs.writeFileSync(FALSO, JSON.stringify({ ZZZZZZZZZZ1: 'Zelda TOTK - Snowy Theme OST', TTTTTTTTTT1: 'Metroid Prime 4 - Official Trailer', YYYYYYYYYY1: 'Undertale - Snowdin Town', YYYYYYYYYY2: 'Celeste - Resurrections', XXXXXXXXXX1: 'Mario Galaxy - Freezeflame' }));
+fs.writeFileSync(FALSO, JSON.stringify({ ZZZZZZZZZZ1: 'Zelda TOTK - Snowy Theme OST', TTTTTTTTTT1: 'Metroid Prime 4 - Official Trailer', YYYYYYYYYY1: 'Undertale - Snowdin Town', YYYYYYYYYY2: 'Celeste - Resurrections', XXXXXXXXXX1: 'Mario Galaxy - Freezeflame', WWWWWWWWWW1: 'Gusty  Garden Galaxy [Super Mario Galaxy OST]', NNNNNNNNNN1: 'Totally New Song' }));
 const php = spawn('php', ['-S', `127.0.0.1:${PORT}`, '-t', SRV], { stdio: 'ignore', env: { ...process.env, PHP_CLI_SERVER_WORKERS: '4', GV_YT_FALSO: FALSO } });
 const retos = () => JSON.parse(fs.readFileSync(path.join(DATA, 'retos.json'), 'utf8'));
 const aportes = dia => retos().playlists.inv.aportes[dia] || {};
@@ -178,11 +180,13 @@ const DANI = { id: 1005, username: 'soiber', nombre: 'Daniel' };
     { id: 903, date: unixDia(0, 0) + 180, message: 'https://youtu.be/YYYYYYYYYY1', sender: { id: 9, username: 'algun_bot', bot: true }, senderId: 9 },
   ];
   let llamadas = 0;
+  const ENVIADOS = [];
   const falso = {
     TelegramClient: class { constructor() { this.session = { save: () => 'S' }; } async connect() {} async checkAuthorization() { return true; } async disconnect() {}
       async getDialogs() { llamadas++; return [{ id: 1, title: 'Familia', entity: {} }, { id: grupo.id, title: grupo.title, entity: grupo }]; }
       iterMessages(ent, o) { assert(ent === grupo, 'grupo'); const l = MSGS.filter(m => o.minId ? m.id > o.minId : m.date >= o.offsetDate).sort((a, b) => a.id - b.id); return (async function* () { yield* l; })(); }
-      async getMessages() { return [...MSGS].sort((a, b) => b.id - a.id).slice(0, 40); } },
+      async getMessages() { return [...MSGS].sort((a, b) => b.id - a.id).slice(0, 40); }
+      async sendMessage(ent, o) { assert(ent === grupo, 'responde en el grupo'); ENVIADOS.push(o); } },
     sessions: { StringSession: class { constructor() {} } },
     Logger: { Logger: class {}, LogLevel: { ERROR: 'error' } },
   };
@@ -200,7 +204,7 @@ const DANI = { id: 1005, username: 'soiber', nombre: 'Daniel' };
     const c = cfgPc();
     assert(c.ultimoId === 903 && c.chatNombre === 'Switcherino 2', JSON.stringify({ u: c.ultimoId, n: c.chatNombre }));
     const t = JSON.parse(fs.readFileSync(path.join(DATA, 'telegram.json'), 'utf8'));
-    assert(t.programa?.chat === 'Switcherino 2' && t.programa.version === '1.0.1', JSON.stringify(t.programa));
+    assert(t.programa?.chat === 'Switcherino 2' && t.programa.version === '1.1.0', JSON.stringify(t.programa));
   });
 
   await check('Programa del PC: la vuelta siguiente solo manda lo nuevo, y un mensaje editado vuelve a mandarse', async () => {
@@ -228,6 +232,35 @@ const DANI = { id: 1005, username: 'soiber', nombre: 'Daniel' };
     st = await prog.servicio();
     assert(st.ok && aportes(3)['@Toad']?.yt === 'IIIIIIIIII1', JSON.stringify(Object.keys(aportes(3))));
     void prev;
+  });
+
+  await check('Tema ya usado en un evento anterior (mismo vídeo o mismo título): la web devuelve el aviso con día, evento y sensación', async () => {
+    const KOOPA = { id: 1010, username: 'koopa_x', nombre: 'Koopa' };
+    let r = await tg(KOOPA, 'https://youtu.be/VVVVVVVVVV1', { id: 800 });
+    const d = r.j.detalle.find(x => x.yt === 'VVVVVVVVVV1');
+    assert(d && d.aviso === 'El tema que acabas de proponer ya ha sido utilizado en el día "4" del evento "Veranito del amor" para la sensación "Frase del verano 4"', JSON.stringify(d));
+    assert(d.msg === 800, 'lleva el mensaje al que responder: ' + d.msg);
+    r = await tg({ id: 1011, username: 'bowser_x', nombre: 'Bowser' }, 'https://youtu.be/WWWWWWWWWW1');
+    assert(/día "4" del evento "Veranito del amor"/.test(r.j.detalle[0]?.aviso || ''), 'mismo título, otro vídeo: ' + JSON.stringify(r.j.detalle[0]));
+    r = await tg(DANI, 'https://youtu.be/NNNNNNNNNN1');
+    assert(r.j.detalle[0] && !r.j.detalle[0].aviso, 'un tema nuevo no avisa');
+    r = await tg(DANI, 'https://youtu.be/NNNNNNNNNN1');
+    assert(!r.j.detalle[0]?.aviso, 'reenviar el suyo propio no cuenta como repetido');
+    r = await tg(DANI, 'https://youtu.be/AAAAAAAAAA1');
+    assert(/día "1" del evento "Invierno Festivo Switcherino" para la sensación "Frase del día 1"/.test(r.j.detalle[0]?.aviso || ''), 'también dentro de este evento: ' + JSON.stringify(r.j.detalle[0]));
+  });
+
+  await check('Programa del PC: responde en el grupo al mensaje del tema repetido, una sola vez', async () => {
+    MSGS.push({ id: 907, date: unixDia(0, 0) + 600, message: 'este https://youtu.be/VVVVVVVVVV1', sender: PEACH, senderId: 2001 });
+    const c = cfgPc(); c.servidor = URL0; fs.writeFileSync(prog.CFG, JSON.stringify(c));
+    let st = await prog.servicio();
+    assert(st.ok, st.error);
+    const a907 = ENVIADOS.filter(x => x.replyTo === 907);
+    assert(a907.length === 1 && /ya ha sido utilizado en el día "4" del evento "Veranito del amor" para la sensación "Frase del verano 4"/.test(a907[0].message), JSON.stringify(ENVIADOS));
+    const n = ENVIADOS.length;
+    MSGS[MSGS.length - 1] = { ...MSGS[MSGS.length - 1], editDate: unixDia(0, 0) + 700 };   // lo edita: se vuelve a mandar a la web, pero no se repite el aviso
+    st = await prog.servicio();
+    assert(ENVIADOS.length === n, 'aviso repetido: ' + JSON.stringify(ENVIADOS.slice(n)));
   });
 
   // ── La web del administrador ──────────────────────────────────────────────────

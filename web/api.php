@@ -395,6 +395,30 @@ function tgLog($entradas) {
   if (!$entradas) return;
   jsonTx("$DIR/telegram-log.json", function (&$l) use ($entradas) { foreach ($entradas as $e) $l[] = $e; $l = array_slice($l, -150); });
 }
+// ¿Ese tema ya salió en este evento o en uno anterior? Mismo vídeo de YouTube, o mismo título (sin mayúsculas,
+// acentos, signos ni coletillas entre paréntesis como «(Official)» u «[OST]»). Devuelve dónde (el primero, por fecha del evento) o null.
+function tituloNorm($t) {
+  $t = mb_strtolower((string)$t);
+  // de lo que va entre paréntesis/corchetes solo se quitan las coletillas («Official», «OST», «HQ»…): «Winter (Ancient)» y «Winter (Nocturne of Ice)» son temas distintos
+  $t = preg_replace('~[\(\[\{][^\)\]\}]*\b(official|oficial|ost|hq|hd|soundtrack|music|musica|audio|video|remaster(ed)?|extended|1080p|4k|lyrics)\b[^\)\]\}]*[\)\]\}]~u', ' ', $t);
+  $t = strtr($t, ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u', 'ñ' => 'n']);
+  return preg_replace('~[^a-z0-9]+~', '', $t);
+}
+function temaRepetido($yt, $titulo, $pid, $dia, $key) {
+  $d = retosData(); $tn = tituloNorm($titulo); $tn = strlen($tn) >= 6 ? $tn : '';
+  $pls = array_values($d['playlists']);
+  usort($pls, function ($a, $b) { return strcmp($a['inicio'] ?? '', $b['inicio'] ?? ''); });
+  foreach ($pls as $pl) {
+    if (($pl['estado'] ?? '') === 'borrador') continue;
+    foreach (($pl['aportes'] ?? []) as $di => $l) foreach ($l as $k => $a) {
+      if ($pl['id'] === $pid && (int)$di === (int)$dia && (string)$k === (string)$key) continue;   // es él mismo
+      $igual = ($a['yt'] ?? '') === $yt || ($tn !== '' && tituloNorm($a['titulo'] ?? '') === $tn);
+      if ($igual) return ['evento' => $pl['titulo'] ?? $pl['id'], 'pid' => $pl['id'], 'dia' => (int)$di,
+        'frase' => $pl['dias'][(int)$di - 1]['t'] ?? '', 'quien' => quienRetos($k, $d['alias'])['display'] ?? (string)$k, 'titulo' => $a['titulo'] ?? ''];
+    }
+  }
+  return null;
+}
 // Mete una tanda de mensajes (del programa del PC o de un historial exportado), del más viejo al más nuevo
 function tgMeterMensajes($ms, $origen) {
   usort($ms, function ($x, $y) { return ((int)($x['unix'] ?? 0)) <=> ((int)($y['unix'] ?? 0)); });
@@ -424,7 +448,7 @@ function tgProcesar($m, $origen = 'telegram') {
   $pl = null; $hoyDia = 0;
   foreach ($d0['playlists'] as $p) if (($p['estado'] ?? '') === 'activo' && ($h = diaEnFecha($p, $ymd))) { $pl = $p; $hoyDia = $h; break; }
   $quien = trim(($m['username'] ?? '') !== '' ? '@' . $m['username'] : (string)($m['nombre'] ?? ''));
-  $base = ['msg' => $m['msgId'] ?? null, 'de' => $quien, 'fecha' => date('c', (int)$m['unix']), 'origen' => $origen];
+  $base = ['msg' => $m['msgId'] ?? $m['id'] ?? null, 'de' => $quien, 'fecha' => date('c', (int)$m['unix']), 'origen' => $origen];
   if (!$pl) { $r = []; foreach ($links as $l) $r[] = $base + ['yt' => $l['id'], 'hecho' => 'fuera', 'motivo' => 'Ese día no hay ninguna playlist en marcha']; return $r; }
   $key = tgClave($m['tgId'], (string)($m['username'] ?? ''), (string)($m['nombre'] ?? ''), $d0['alias']);
   // A qué día va: si el mensaje dice «Día 2» (o «#2»), a ese día (si ya ha llegado); si no, al día de hoy.
@@ -482,7 +506,9 @@ function tgProcesar($m, $origen = 'telegram') {
     });
     if (!$ok) { $res[] = $e + ['hecho' => 'no', 'motivo' => 'Ya tenía uno puesto más tarde']; continue; }
     if ($key[0] !== '@' && $dia === diaReto($pl)) leerAvisoClave($key, "pl:{$pl['id']}:$dia");
-    $res[] = $e + ['hecho' => is_array($ok) ? 'cambiado' : 'puesto', 'titulo' => $info['titulo'] ?? '', 'antes' => is_array($ok) ? ($ok['titulo'] ?? $ok['yt'] ?? '') : null];
+    $rep = temaRepetido($l['id'], $info['titulo'] ?? '', $pl['id'], $dia, $key);
+    $res[] = $e + ['hecho' => is_array($ok) ? 'cambiado' : 'puesto', 'titulo' => $info['titulo'] ?? '', 'antes' => is_array($ok) ? ($ok['titulo'] ?? $ok['yt'] ?? '') : null]
+      + ($rep ? ['repetido' => $rep, 'aviso' => 'El tema que acabas de proponer ya ha sido utilizado en el día "' . $rep['dia'] . '" del evento "' . $rep['evento'] . '" para la sensación "' . $rep['frase'] . '"'] : []);
   }
   return $res;
 }
