@@ -1,5 +1,17 @@
 # GameVault — Informe de pruebas y errores corregidos
 
+## Versión 2.7.1 (22-12-2026)
+
+Restablecer contraseña 9/9 (nueva, con la Créditos Finales de verdad al lado) · unitarias 50/50 · escritorio 46/46 · Android 16/16 · iPhone 9/9 · votación 17/17 · comunidad 31/43 (los mismos 12 fallos de datos que la 2.7.0).
+
+Probado: pedirlo desde la entrada con un usuario que no existe (lo dice) y con uno bueno y un mensaje; aviso al administrador con el mensaje, sin repetirlo si lo vuelve a pedir enseguida; solo el administrador ve las peticiones y crea, anula o descarta; el enlace no se guarda en claro; la página del enlace (cuenta correcta, contraseña corta, que no coinciden, guardar y entrar ya); la vieja ya no vale y la nueva sí; se cierran la sesión web, la de la app y la de Créditos Finales de antes; las cuentas de los demás no cambian; el enlace no vale dos veces, ni caducado, ni anulado, ni inventado; Créditos Finales enseña «¿Has olvidado la contraseña?» y lleva directo al formulario de GameVault.
+
+Errores encontrados y corregidos:
+1. En el aviso al administrador se perdía el mensaje de la persona (PHP tomaba «» como parte del nombre de la variable).
+2. Al crear el enlace, la petición seguía como pendiente, y «descartar» no hacía nada (se cambiaba una copia de la lista).
+3. Tras poner la contraseña nueva, el «¡hecho!» salía antes de terminar de entrar.
+4. El botón «Ir a GameVault» salía también al equivocarse al repetir la contraseña.
+
 ## Versión 2.7.0 (20-12-2026)
 
 Unitarias 50/50 (nuevas: elegir la nota del juego correcto —nombre igual, romanos/arábigos, sin acentos ni «™», coletillas, título original, remakes por año, nunca otra entrega de la saga, ficha duplicada sin fecha—; alta con búsqueda sola; la que llega de RAWG no se vuelve a buscar; relleno de los antiguos una vez; nota a mano que no se pisa; cambiar el nombre vuelve a buscar; la nota viaja con la colección) · escritorio 46/46 (nueva: la nota se busca sola, verde, columna, ordenar de mayor a menor con los sin nota al final, filtro ≥ 90 y «Sin nota», detalle con la nota grande) · votación 17/17 · Telegram 22/22 · Android 16/16 · iPhone 9/9 · comunidad 31/43, los mismos 12 fallos que la versión anterior con los mismos datos (la copia de datos de prueba se rehízo con los de ahora, que han cambiado: préstamo de Mario Party borrado, perfil de Andrés Vieira quitado…).

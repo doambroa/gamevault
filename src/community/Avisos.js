@@ -1,13 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, Hand, Check, X, Clock, BellRing, Music, Award } from 'lucide-react';
+import { Bell, Hand, Check, X, Clock, BellRing, Music, Award, KeyRound } from 'lucide-react';
 import { useAccount, useNotifs, marcarLeidos, refreshNotifs, sistemaDisponible, sistemaActivado, activarSistema } from './account';
 import { Avatar } from './ui';
 
 /* Campana de avisos: te piden un juego, te contestan a una petición o te recuerdan que devuelvas algo.
  * Se consultan al servidor cada 2 minutos con la app abierta; si se activan, salen también como
  * notificación de Windows / Android / navegador. */
-const ICONO = { peticion: Hand, aceptada: Check, rechazada: X, recordatorio: Clock, reto: Music, porra: Award };
+const ICONO = { peticion: Hand, aceptada: Check, rechazada: X, recordatorio: Clock, reto: Music, porra: Award, reset: KeyRound };
 
 export function hace(f) {
   if (!f) return '';

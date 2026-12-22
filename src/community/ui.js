@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Cloud, CloudOff, RefreshCw, Check, AlertTriangle, LogOut, Camera, User, Eye, EyeOff, Server, Trophy, ArrowRight } from 'lucide-react';
+import { Cloud, CloudOff, RefreshCw, Check, AlertTriangle, LogOut, Camera, User, Eye, EyeOff, Server, Trophy, ArrowRight, KeyRound, ArrowLeft } from 'lucide-react';
 import { Modal, Btn, Input } from '../components/ui/index';
 import {
   useAccount, login, register, logout, continueAsGuest, checkServer, saveProfile, uploadImage, absUrl,
-  resolveConflict, syncNow, applyRemote, fetchUsers, IS_APP, DEFAULT_SERVER, creditosUrl, claimProfile,
+  resolveConflict, syncNow, applyRemote, fetchUsers, IS_APP, DEFAULT_SERVER, creditosUrl, claimProfile, resetPedir,
 } from './account';
 import './community.css';
 
@@ -26,7 +26,8 @@ export function Avatar({ user, size = 36, className = '' }) {
 // ── Entrar / crear cuenta ─────────────────────────────────────────────────────
 export function LoginForm({ onDone, compact = false }) {
   const acc = useAccount();
-  const [modo, setModo] = useState('login');
+  // desde «¿Has olvidado la contraseña?» de Créditos Finales se llega con #/olvide
+  const [modo, setModo] = useState(() => (typeof window !== 'undefined' && window.location.hash.startsWith('#/olvide') ? 'olvido' : 'login'));
   const [f, setF] = useState({ user: '', pass: '', invite: '', server: acc.server || DEFAULT_SERVER });
   const [verServidor, setVerServidor] = useState(IS_APP && !(acc.server || DEFAULT_SERVER));
   const [info, setInfo] = useState({ creditos: false, needsInvite: acc.needsInvite });
@@ -43,15 +44,40 @@ export function LoginForm({ onDone, compact = false }) {
     return () => { vivo = false; clearTimeout(t); };
   }, [f.server, acc.server]);
 
+  const [nota, setNota] = useState('');
+  const [pedido, setPedido] = useState(false);
   const enviar = async e => {
     e.preventDefault();
     setErr(''); setBusy(true);
     try {
-      if (modo === 'login') await login(f); else await register(f);
-      onDone?.();
+      if (modo === 'olvido') { await resetPedir(f.user.trim(), nota.trim(), f.server); setPedido(true); }
+      else { if (modo === 'login') await login(f); else await register(f); onDone?.(); }
     } catch (ex) { setErr(ex.message); }
     setBusy(false);
   };
+
+  // ¿Has olvidado la contraseña? → se avisa al administrador, que manda un enlace para poner otra
+  if (modo === 'olvido') return (
+    <form className={'gv-login gv-olvido' + (compact ? ' compact' : '')} onSubmit={enviar}>
+      <p className="gv-olvido-h"><KeyRound size={16}/> ¿Has olvidado la contraseña?</p>
+      {pedido ? (
+        <div className="gv-olvido-ok" role="status">
+          <Check size={18}/>
+          <p><b>Listo, ya le ha llegado el aviso al administrador.</b> Te mandará por Telegram o WhatsApp un enlace para poner una contraseña nueva (vale 24 horas). Tu colección no se toca.</p>
+        </div>
+      ) : <>
+        <p className="gv-muted" style={{ margin: 0 }}>Escribe tu usuario y se avisará al administrador. Te mandará un enlace para poner una contraseña nueva{info.creditos ? ' (también vale para Créditos Finales)' : ''}.</p>
+        <Input label="Usuario" value={f.user} onChange={s('user')} autoComplete="username" autoCapitalize="none" spellCheck={false} autoFocus={!compact}/>
+        <Input label="Mensaje para el administrador (opcional)" value={nota} onChange={e => setNota(e.target.value)} placeholder="Por ejemplo: soy Andrés, mándamelo por Telegram" maxLength={200}/>
+        {IS_APP && (verServidor
+          ? <Input label="Servidor" value={f.server} onChange={s('server')} placeholder="https://midominio.es/gamevault/" autoCapitalize="none" spellCheck={false}/>
+          : <span className="gv-muted" style={{ fontSize: 12 }}><Server size={12}/> {f.server.replace(/^https?:\/\//, '').replace(/\/$/, '')}</span>)}
+        {err && <p className="gv-error">{err}</p>}
+        <Btn type="submit" size="lg" disabled={busy || !f.user.trim() || (IS_APP && !f.server.trim())}>{busy ? 'Un momento…' : 'Avisar al administrador'}</Btn>
+      </>}
+      <button type="button" className="gv-link" onClick={() => { setModo('login'); setErr(''); setPedido(false); }}><ArrowLeft size={12}/> Volver a entrar</button>
+    </form>
+  );
 
   return (
     <form className={'gv-login' + (compact ? ' compact' : '')} onSubmit={enviar}>
@@ -74,6 +100,7 @@ export function LoginForm({ onDone, compact = false }) {
       <Btn type="submit" size="lg" disabled={busy || !f.user.trim() || !f.pass || (IS_APP && !f.server.trim())}>
         {busy ? 'Un momento…' : modo === 'login' ? 'Entrar' : 'Crear mi cuenta'}
       </Btn>
+      {modo === 'login' && <button type="button" className="gv-link gv-olvide" onClick={() => { setModo('olvido'); setErr(''); }}><KeyRound size={12}/> ¿Has olvidado la contraseña?</button>}
     </form>
   );
 }

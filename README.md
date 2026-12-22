@@ -34,6 +34,12 @@ Las bases de datos de versiones anteriores se actualizan solas al abrir la 1.8 (
 
 ---
 
+## Novedades de la 2.7.1
+
+- **¿Has olvidado la contraseña?** (sin correo). En la pantalla de entrada (y en la de Créditos Finales, que usa las mismas cuentas) la persona escribe su usuario y, si quiere, un mensaje; al administrador le llega el aviso a la campana. En **Comunidad → Contraseñas olvidadas** pulsa «Crear enlace» (o lo crea para cualquier cuenta sin que se lo pidan) y le sale el mensaje listo para copiar y mandar por Telegram o WhatsApp.
+  - El enlace vale **una sola vez y 24 horas**; el servidor solo guarda su huella (sha256). Se puede anular. Crear otro anula el anterior.
+  - Con él se pone la contraseña nueva (dos veces, mínimo 6) y se entra ya. Se cierran las sesiones abiertas en otros navegadores, en las apps y en Créditos Finales. La colección no se toca.
+
 ## Novedades de la 2.7.0
 
 - **Nota de Metacritic en cada juego.** Se saca de RAWG (que la tiene de Metacritic). En el listado: columna «Metacritic» con sus colores (verde ≥ 75, amarillo 50–74, rojo < 50), la nota en la esquina de cada carátula, **ordenar por nota** (de mayor a menor) y **filtro** por nota mínima (90, 80, 75, 50) o «Sin nota». En el detalle del juego, la nota en grande, «Ver en Metacritic» y «Actualizar».

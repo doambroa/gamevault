@@ -75,6 +75,12 @@ function saveUsers($u) { global $USERS; ensureDirs(); return writeJson($USERS, $
 function validName($u) { return (bool)preg_match('/^[a-z0-9_-]{3,20}$/', (string)$u); }
 function collFile($u) { global $DIR; return "$DIR/c_$u.json"; }
 function profiles() { global $DIR; return readJson("$DIR/profiles.json", []); }
+function resetsFile() { global $DIR; return "$DIR/resets.json"; }
+function resetEnlace($t) {
+  if (!preg_match('/^[a-f0-9]{48}$/', $t)) return null;
+  $e = readJson(resetsFile(), [])['enlaces'][hash('sha256', $t)] ?? null;
+  return $e && strtotime($e['caduca']) > time() ? $e : null;
+}
 function tokens() { global $DIR; return readJson("$DIR/tokens.json", []); }
 // Peticiones de préstamo (data/requests.json); se guardan con bloqueo para que dos a la vez no se pisen
 function reqs() { global $DIR; return readJson("$DIR/requests.json", []); }
@@ -526,7 +532,10 @@ if ($TOKEN !== '') {
   session_name($SESSION);
   @session_start();
   $u = $_SESSION['user'] ?? null;
-  if ($u && isset(users()[$u])) { $ME = $u; $VIA = 'session'; }
+  $usu = $u ? (users()[$u] ?? null) : null;
+  // si la contraseña se restableció después de entrar en este navegador, esa sesión ya no vale
+  if ($usu && !empty($usu['pwAt']) && (int)($_SESSION['at'] ?? 0) < strtotime($usu['pwAt'])) { $_SESSION = []; $usu = null; }
+  if ($usu) { $ME = $u; $VIA = 'session'; }
 }
 // Los cambios hechos con la cookie de sesión exigen una cabecera propia: así otra web no puede
 // provocarlos desde el navegador de alguien que tenga la sesión abierta.
@@ -695,7 +704,7 @@ switch ($action) {
     if ($SHARED && !is_file("$CRED/data/u_$u.json")) writeJson("$CRED/data/u_$u.json", ['version' => 1, 'years' => new stdClass()]);
     $tok = null;
     if (!empty($b['token'])) $tok = newToken($u, $b['device'] ?? '');
-    else { @session_regenerate_id(true); $_SESSION['user'] = $u; }
+    else { @session_regenerate_id(true); $_SESSION['user'] = $u; $_SESSION['at'] = time(); }
     out(meInfo($u) + ($tok ? ['token' => $tok] : []));
 
   case 'login':
@@ -705,7 +714,7 @@ switch ($action) {
     if (!isset($all[$u]) || !password_verify($p, (string)($all[$u]['hash'] ?? ''))) { sleep(1); out(['error' => 'Usuario o contraseña incorrectos'], 401); }
     $tok = null;
     if (!empty($b['token'])) $tok = newToken($u, $b['device'] ?? '');
-    else { @session_regenerate_id(true); $_SESSION['user'] = $u; }
+    else { @session_regenerate_id(true); $_SESSION['user'] = $u; $_SESSION['at'] = time(); }
     out(meInfo($u) + ($tok ? ['token' => $tok] : []));
 
   case 'logout':
@@ -720,6 +729,87 @@ switch ($action) {
     $all[$u]['hash'] = password_hash((string)$b['new'], PASSWORD_DEFAULT);
     saveUsers($all);
     out(['ok' => true]);
+
+  // ── Restablecer la contraseña (sin correo): la persona lo pide, el administrador crea un enlace de un solo uso
+  //    (24 h) y se lo manda por Telegram/WhatsApp; con él pone una contraseña nueva. data/resets.json guarda las
+  //    peticiones y la huella (sha256) de cada enlace, nunca el enlace.
+  case 'reset_pedir': // POST {user, nota?} — sin sesión
+    $b = body(); $u = strtolower(trim((string)($b['user'] ?? ''))); $all = users();
+    if (!isset($all[$u])) { sleep(1); out(['error' => 'No hay ninguna cuenta con ese usuario. Revisa cómo lo escribiste (o pregunta al administrador).'], 404); }
+    $nota = txt($b['nota'] ?? '', 200);
+    $nuevo = jsonTx(resetsFile(), function (&$r) use ($u, $nota) {
+      $r['peticiones'] = array_values(array_filter($r['peticiones'] ?? [], function ($p) { return strtotime($p['fecha']) > time() - 30 * 86400; }));
+      foreach ($r['peticiones'] as &$p) if ($p['user'] === $u && $p['estado'] === 'pendiente') {
+        if (strtotime($p['fecha']) > time() - 600) return false;          // ya lo pidió hace nada: no se repite el aviso
+        $p['fecha'] = date('c'); $p['nota'] = $nota ?: ($p['nota'] ?? ''); return true;
+      }
+      unset($p);
+      if (count(array_filter($r['peticiones'], function ($p) { return strtotime($p['fecha']) > time() - 3600; })) >= 20) return null;   // freno
+      $r['peticiones'][] = ['id' => bin2hex(random_bytes(5)), 'user' => $u, 'fecha' => date('c'), 'nota' => $nota, 'estado' => 'pendiente'];
+      return true;
+    });
+    if ($nuevo === null) out(['error' => 'Demasiadas peticiones; prueba dentro de un rato'], 429);
+    if ($nuevo) foreach ((array)($cfg['admins'] ?? ['soiber']) as $adm)
+      notify($adm, 'reset', $u, ($all[$u]['display'] ?? $u) . ' ha olvidado su contraseña' . ($nota !== '' ? ': «' . $nota . '»' : ''), ['link' => '/comunidad?reset=' . $u]);
+    out(['ok' => true]);
+
+  case 'reset_lista': // GET (admin) — peticiones pendientes y enlaces sin usar
+    $me = requireUser(); if (!isAdmin($me)) out(['error' => 'Solo para administradores'], 403);
+    $r = readJson(resetsFile(), []); $all = users();
+    $pet = array_values(array_filter($r['peticiones'] ?? [], function ($p) { return $p['estado'] === 'pendiente'; }));
+    foreach ($pet as &$p) $p['display'] = $all[$p['user']]['display'] ?? $p['user'];
+    unset($p);
+    $enl = [];
+    foreach (($r['enlaces'] ?? []) as $h => $e) if (strtotime($e['caduca']) > time()) $enl[] = ['id' => substr($h, 0, 12), 'user' => $e['user'], 'display' => $all[$e['user']]['display'] ?? $e['user'], 'creado' => $e['creado'], 'caduca' => $e['caduca']];
+    $cuentas = []; foreach ($all as $k => $v) $cuentas[] = ['user' => $k, 'display' => $v['display'] ?? $k];
+    usort($cuentas, function ($a, $b) { return strcasecmp($a['display'], $b['display']); });
+    out(['peticiones' => $pet, 'enlaces' => $enl, 'cuentas' => $cuentas]);
+
+  case 'reset_enlace': // POST (admin) {user} — crea el enlace (anula los anteriores de esa persona); se devuelve una sola vez
+    $me = requireUser(); if (!isAdmin($me)) out(['error' => 'Solo para administradores'], 403);
+    $b = body(); $u = strtolower(trim((string)($b['user'] ?? ''))); $all = users();
+    if (!isset($all[$u])) out(['error' => 'Esa cuenta no existe'], 404);
+    $tok = bin2hex(random_bytes(24));
+    $caduca = date('c', time() + 24 * 3600);
+    jsonTx(resetsFile(), function (&$r) use ($u, $tok, $caduca, $me) {
+      foreach (($r['enlaces'] ?? []) as $h => $e) if ($e['user'] === $u || strtotime($e['caduca']) < time()) unset($r['enlaces'][$h]);
+      $r['enlaces'][hash('sha256', $tok)] = ['user' => $u, 'creado' => date('c'), 'caduca' => $caduca, 'por' => $me];
+      if (!empty($r['peticiones'])) foreach ($r['peticiones'] as &$p) if ($p['user'] === $u && $p['estado'] === 'pendiente') { $p['estado'] = 'enlace'; $p['atendida'] = date('c'); }
+      unset($p);
+    });
+    out(['ok' => true, 'link' => baseUrl() . '#/restablecer/' . $tok, 'user' => $u, 'display' => $all[$u]['display'] ?? $u, 'caduca' => $caduca]);
+
+  case 'reset_anular': // POST (admin) {id?} anula un enlace | {peticion} descarta una petición
+    $me = requireUser(); if (!isAdmin($me)) out(['error' => 'Solo para administradores'], 403);
+    $b = body();
+    jsonTx(resetsFile(), function (&$r) use ($b) {
+      if (!empty($b['id'])) foreach (($r['enlaces'] ?? []) as $h => $e) if (substr($h, 0, 12) === (string)$b['id']) unset($r['enlaces'][$h]);
+      if (!empty($b['peticion']) && !empty($r['peticiones'])) { foreach ($r['peticiones'] as &$p) if ($p['id'] === (string)$b['peticion']) { $p['estado'] = 'descartada'; $p['atendida'] = date('c'); } unset($p); }
+    });
+    out(['ok' => true]);
+
+  case 'reset_info': // GET {t} — ¿vale este enlace? (para la pantalla de poner la contraseña nueva)
+    $e = resetEnlace((string)($_GET['t'] ?? ''));
+    if (!$e) { sleep(1); out(['error' => 'Este enlace no vale: ya se usó, caducó (duran 24 horas) o no está completo. Pide otro al administrador.'], 404); }
+    $all = users();
+    out(['user' => $e['user'], 'display' => $all[$e['user']]['display'] ?? $e['user'], 'caduca' => $e['caduca']]);
+
+  case 'reset_cambiar': // POST {t, pass} — pone la contraseña nueva; el enlace se gasta y se cierran las sesiones de los aparatos
+    $b = body(); $t = (string)($b['t'] ?? ''); $p = (string)($b['pass'] ?? '');
+    $e = resetEnlace($t);
+    if (!$e) { sleep(1); out(['error' => 'Este enlace no vale: ya se usó, caducó (duran 24 horas) o no está completo. Pide otro al administrador.'], 404); }
+    if (strlen($p) < 6) out(['error' => 'La contraseña debe tener al menos 6 caracteres'], 400);
+    $u = $e['user']; $all = users();
+    if (!isset($all[$u])) out(['error' => 'Esa cuenta ya no existe'], 404);
+    // el enlace se gasta primero (si dos pestañas lo usan a la vez, solo vale una)
+    $gastado = jsonTx(resetsFile(), function (&$r) use ($t) { $h = hash('sha256', $t); if (!isset($r['enlaces'][$h])) return false; unset($r['enlaces'][$h]); return true; });
+    if (!$gastado) out(['error' => 'Este enlace ya se ha usado'], 409);
+    $all[$u]['hash'] = password_hash($p, PASSWORD_DEFAULT);
+    $all[$u]['pwAt'] = date('c');
+    if (!saveUsers($all)) out(['error' => 'No se pudo guardar la contraseña'], 500);
+    $tk = tokens(); foreach ($tk as $h => $x) if (($x['user'] ?? '') === $u) unset($tk[$h]); writeJson("$DIR/tokens.json", $tk);
+    foreach ((array)($cfg['admins'] ?? ['soiber']) as $adm) notify($adm, 'reset', $u, ($all[$u]['display'] ?? $u) . ' ya ha puesto su contraseña nueva');
+    out(['ok' => true, 'user' => $u]);
 
   case 'profile':   // POST {privacy:{precios,comentarios,deseos}, bio, avatar}
     $u = requireUser(); $b = body(); ensureDirs();

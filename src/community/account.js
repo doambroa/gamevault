@@ -155,6 +155,13 @@ export async function saveProfile(patch) {
   return me;
 }
 export const changePassword = (oldP, newP) => call('password', { method: 'POST', body: { old: oldP, new: newP } });
+// Restablecer la contraseña: se pide al administrador, que manda un enlace de un solo uso
+export const resetPedir   = (user, nota, server) => call('reset_pedir', { method: 'POST', server: IS_APP ? normServer(server || state.server) : state.server, body: { user, nota } });
+export const resetInfo    = t => call('reset_info', { params: { t } });
+export const resetCambiar = (t, pass) => call('reset_cambiar', { method: 'POST', body: { t, pass } });
+export const resetLista   = () => call('reset_lista');
+export const resetEnlace  = user => call('reset_enlace', { method: 'POST', body: { user } });
+export const resetAnular  = d => call('reset_anular', { method: 'POST', body: d });
 export const fetchUsers = () => call('users');
 export const fetchView = u => call('view', { params: { u } });
 export const fetchLoans = () => call('loans');

@@ -3,12 +3,12 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useCollapse, GroupHead, CollapseAll } from '../utils/useCollapse';
 import { claveJuego, claveConsola } from './claves';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Users, Search, Gamepad2, Monitor, Trophy, ArrowLeft, Heart, Lock, BookOpen, Check, X, ArrowLeftRight, Copy, Link2, Hand, Archive, Download } from 'lucide-react';
+import { Users, Search, Gamepad2, Monitor, Trophy, ArrowLeft, Heart, Lock, BookOpen, Check, X, ArrowLeftRight, Copy, Link2, Hand, Archive, Download, KeyRound } from 'lucide-react';
 import { PageHeader, EmptyState, Btn, SkeletonList } from '../components/ui/index';
 import GameCard from '../components/GameCard';
 import { firstImg, parseImgs, thumb } from '../utils/imgSrc';
 import { fmtHours } from '../utils/hltb';
-import { useAccount, fetchUsers, fetchView, fetchPending, pedirJuego, fetchBackups, backupNow, descargarBackup } from './account';
+import { useAccount, fetchUsers, fetchView, fetchPending, pedirJuego, fetchBackups, backupNow, descargarBackup, resetLista, resetEnlace, resetAnular } from './account';
 import { Avatar, LoginForm } from './ui';
 import { indexCreditos, findCredito, estrellas, ESTADO_CF } from './creditos';
 import { normalize } from '../core/text';
@@ -82,6 +82,7 @@ export default function ComunidadPage() {
           ))}
         </div>
       )}
+      {me.admin && <ResetAdmin/>}
       {me.admin && <PendientesAdmin/>}
       {me.admin && <CopiasAdmin/>}
     </div>
@@ -113,6 +114,76 @@ function CopiasAdmin() {
       ))}
       {st && !st.copias.length && <p className="gv-muted">Todavía no hay ninguna copia.</p>}
       <Btn size="sm" style={{ marginTop: 10 }} onClick={ahora} disabled={busy}>{busy ? 'Copiando…' : 'Hacer una copia ahora'}</Btn>
+    </div>
+  );
+}
+
+// Administración: contraseñas olvidadas. Se crea un enlace de un solo uso (24 h) y se manda por Telegram/WhatsApp
+const fmtFecha = iso => new Date(iso).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+function ResetAdmin() {
+  const [d, setD] = useState(null);
+  const [nuevo, setNuevo] = useState(null);         // { display, link, caduca } recién creado (solo se ve ahora)
+  const [para, setPara] = useState('');
+  const [copiado, setCopiado] = useState(false);
+  const [busy, setBusy] = useState('');
+  const [err, setErr] = useState('');
+  const resaltar = new URLSearchParams((window.location.hash.split('?')[1]) || '').get('reset');
+  const cargar = () => resetLista().then(setD).catch(e => setErr(e.message));
+  useEffect(() => { cargar(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!d) return err ? <p className="gv-error">{err}</p> : null;
+  const crear = async user => {
+    setBusy(user); setErr(''); setCopiado(false);
+    try { const r = await resetEnlace(user); setNuevo(r); setPara(''); await cargar(); }
+    catch (e) { setErr(e.message); } finally { setBusy(''); }
+  };
+  const anular = async body => { setBusy('x'); try { await resetAnular(body); await cargar(); } catch (e) { setErr(e.message); } finally { setBusy(''); } };
+  const mensaje = nuevo && `Hola ${nuevo.display}, aquí tienes el enlace para poner una contraseña nueva en GameVault (también vale para Créditos Finales). Sirve una vez y caduca en 24 horas:\n${nuevo.link}`;
+  const copiar = async () => { try { await navigator.clipboard.writeText(mensaje); setCopiado(true); setTimeout(() => setCopiado(false), 2500); } catch { window.prompt('Copia el mensaje:', mensaje); } };
+  return (
+    <div className="gv-admin gv-reset-admin">
+      <p className="section-title"><KeyRound size={13} style={{ verticalAlign: -2 }}/> Contraseñas olvidadas <span style={{ color: 'var(--text-3)', fontWeight: 400 }}>(solo lo ves tú)</span></p>
+      {d.peticiones.length === 0 && !nuevo && <p className="gv-muted" style={{ marginBottom: 8 }}>Nadie ha pedido ahora mismo cambiar la contraseña. Si alguien te lo pide por otro lado, crea su enlace aquí abajo.</p>}
+      {d.peticiones.map(p => (
+        <div key={p.id} className={'gv-admin-row' + (resaltar === p.user ? ' resaltado' : '')}>
+          <Avatar user={{ user: p.user, display: p.display }} size={30}/>
+          <b style={{ minWidth: 130 }}>{p.display}</b>
+          <span className="gv-muted">lo pidió el {fmtFecha(p.fecha)}{p.nota ? <> · «{p.nota}»</> : null}</span>
+          <span style={{ flex: 1 }}/>
+          <Btn size="sm" onClick={() => crear(p.user)} disabled={!!busy}><Link2 size={13}/> Crear enlace</Btn>
+          <Btn size="sm" variant="ghost" onClick={() => anular({ peticion: p.id })} disabled={!!busy} title="No era de verdad / ya está resuelto"><X size={13}/></Btn>
+        </div>
+      ))}
+      {nuevo && (
+        <div className="gv-reset-nuevo">
+          <p><Check size={14}/> Enlace para <b>{nuevo.display}</b> (caduca el {fmtFecha(nuevo.caduca)}). Mándaselo por Telegram o WhatsApp; <b>solo se ve ahora</b>:</p>
+          <textarea readOnly value={mensaje} rows={3} onFocus={e => e.target.select()}/>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <Btn size="sm" onClick={copiar}>{copiado ? <><Check size={13}/> Copiado</> : <><Copy size={13}/> Copiar el mensaje</>}</Btn>
+            <Btn size="sm" variant="ghost" onClick={() => setNuevo(null)}>Hecho</Btn>
+          </div>
+        </div>
+      )}
+      <div className="gv-admin-row">
+        <span className="gv-muted">Crear un enlace para</span>
+        <select className="field-input field-select" value={para} onChange={e => setPara(e.target.value)} style={{ maxWidth: 220 }} aria-label="Cuenta para el enlace">
+          <option value="">Elige la cuenta…</option>
+          {d.cuentas.map(c => <option key={c.user} value={c.user}>{c.display} ({c.user})</option>)}
+        </select>
+        <Btn size="sm" variant="secondary" onClick={() => crear(para)} disabled={!para || !!busy}><Link2 size={13}/> Crear enlace</Btn>
+      </div>
+      {d.enlaces.length > 0 && <>
+        <p className="gv-muted" style={{ margin: '10px 0 4px' }}>Enlaces sin usar:</p>
+        {d.enlaces.map(e => (
+          <div key={e.id} className="gv-admin-row">
+            <Avatar user={{ user: e.user, display: e.display }} size={24}/>
+            <b>{e.display}</b>
+            <span className="gv-muted">caduca el {fmtFecha(e.caduca)}</span>
+            <span style={{ flex: 1 }}/>
+            <Btn size="sm" variant="ghost" onClick={() => anular({ id: e.id })} disabled={!!busy}><X size={13}/> Anular</Btn>
+          </div>
+        ))}
+      </>}
+      {err && <p className="gv-error">{err}</p>}
     </div>
   );
 }

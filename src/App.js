@@ -19,6 +19,7 @@ import ReclamarPage     from './community/ReclamarPage';
 import PilaPage         from './pages/Pila/PilaPage';
 import RetosPage        from './retos/RetosPage';
 import { initAccount, useAccount, IS_APP, reclamoGuardado, reclamarSinRecargar, olvidarReclamo } from './community/account';
+import RestablecerPage from './community/RestablecerPage';
 import { LoginScreen, ConflictModal, RemoteToast, ClaimBanner, AccountModal } from './community/ui';
 import JugarPage from './pages/Jugar/JugarPage';
 // Si se entra con un enlace a los retos (p. ej. el que se manda al grupo), se vuelve ahí aunque no tenga colección
@@ -47,11 +48,19 @@ export default function App() {
   }, []);
 
   // Web: la primera vez se ofrece entrar con tu cuenta (o seguir sin ella)
-  const gate = !IS_APP && acc.ready && acc.available && !acc.me && !acc.guest && !window.location.hash.startsWith('#/reclamar');
+  const gate = !IS_APP && acc.ready && acc.available && !acc.me && !acc.guest && !window.location.hash.startsWith('#/reclamar') && !window.location.hash.startsWith('#/restablecer');
   if (checking || (!IS_APP && !acc.ready)) return (
     <div style={{ display:'flex', alignItems:'center', justifyContent:'center',
       height:'100vh', background:'var(--bg-0)', color:'var(--text-2)' }}>
       Cargando…
+    </div>
+  );
+
+  // Enlace para poner una contraseña nueva: va antes que todo (sin cuenta, sin colección)
+  if (window.location.hash.startsWith('#/restablecer/')) return (
+    <div className="shell">
+      {isDesktop && <Titlebar/>}
+      <HashRouter><Routes><Route path="/restablecer/:t" element={<RestablecerPage/>}/></Routes></HashRouter>
     </div>
   );
 
