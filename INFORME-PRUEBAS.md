@@ -1,5 +1,9 @@
 # GameVault — Informe de pruebas y errores corregidos
 
+## Versión 2.7.2 (23-12-2026)
+
+Listado de temas usados 6/6 (nueva, con datos reales y con inventados; el Ctrl+F, con el buscador real de Chromium) · retos 28/28 · votación 17/17 · Telegram 22/22 · unitarias 50/50.
+
 ## Versión 2.7.1 (22-12-2026)
 
 Restablecer contraseña 9/9 (nueva, con la Créditos Finales de verdad al lado) · unitarias 50/50 · escritorio 46/46 · Android 16/16 · iPhone 9/9 · votación 17/17 · comunidad 31/43 (los mismos 12 fallos de datos que la 2.7.0).

@@ -502,3 +502,27 @@
   .rc-flota{width:96px;opacity:.35}
 }
 @media (prefers-reduced-motion:reduce){.rc *,.rc{animation:none!important;transition:none!important}}
+
+/* Temas ya usados en todos los retos (plegado, pero localizable con Ctrl+F) */
+.tu-box{margin:0 0 14px;border:1px solid var(--border);border-radius:var(--r-lg);background:var(--bg-2);overflow:hidden}
+.tu-cab{width:100%;display:flex;align-items:center;gap:12px;padding:12px 16px;border:0;background:none;color:var(--text-1);font:inherit;text-align:left;cursor:pointer}
+.tu-cab:hover{background:var(--bg-3)}
+.tu-cab > svg{flex:none;color:var(--c1)}
+.tu-cab > span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.tu-cab b{font-size:14px;color:var(--text-0)}
+.tu-cab small{font-size:12px;color:var(--text-2)}
+.tu-cab .tu-flecha{color:var(--text-2);transition:transform .2s}
+.tu-box.abierto .tu-flecha{transform:rotate(180deg)}
+.tu-box.abierto .tu-cuerpo{border-top:1px solid var(--border);padding:12px 16px}
+.tu-buscar{display:flex;align-items:center;gap:8px;padding:0 10px;margin-bottom:10px;border:1px solid var(--border);border-radius:10px;background:var(--bg-1);color:var(--text-2)}
+.tu-buscar:focus-within{border-color:var(--c1)}
+.tu-buscar input{flex:1;min-width:0;border:0;outline:0;background:none;color:var(--text-0);font:14px var(--font-b);padding:9px 0}
+.tu-buscar button{display:grid;place-items:center;border:0;background:none;color:inherit;cursor:pointer;padding:4px}
+.tu-buscar small{flex:none;font-size:12px}
+.tu-lista{list-style:none;margin:0;padding:0;max-height:min(60vh,560px);overflow:auto}
+.tu-lista li{display:flex;flex-direction:column;gap:1px;padding:6px 4px;border-bottom:1px solid var(--border)}
+.tu-lista li:last-child{border-bottom:0}
+.tu-lista a{color:var(--text-0);font-size:13px;font-weight:600;text-decoration:none;overflow-wrap:anywhere}
+.tu-lista a:hover{text-decoration:underline}
+.tu-lista span{font-size:12px;color:var(--text-2)}
+.tu-nada{margin:6px 4px;font-size:13px;color:var(--text-2)}

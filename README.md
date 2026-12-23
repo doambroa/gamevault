@@ -34,6 +34,10 @@ Las bases de datos de versiones anteriores se actualizan solas al abrir la 1.8 (
 
 ---
 
+## Novedades de la 2.7.2
+
+- **Retos → Playlist: «¿Ya se ha usado tu tema?»** Lo primero del reto en marcha: todos los temas de todos los retos, por orden alfabético, con el reto, el día, la fecha y quién lo puso. Sale plegado, pero **Ctrl+F lo encuentra** y lo despliega solo (`hidden="until-found"`); también tiene su propio buscador (sin fijarse en acentos), que es el que abre Ctrl+F en la app de escritorio y en navegadores sin esa función. No enseña borradores ni lo que alguien haya puesto para mañana. Al terminar el reto, desaparece.
+
 ## Novedades de la 2.7.1
 
 - **¿Has olvidado la contraseña?** (sin correo). En la pantalla de entrada (y en la de Créditos Finales, que usa las mismas cuentas) la persona escribe su usuario y, si quiere, un mensaje; al administrador le llega el aviso a la campana. En **Comunidad → Contraseñas olvidadas** pulsa «Crear enlace» (o lo crea para cualquier cuenta sin que se lo pidan) y le sale el mensaje listo para copiar y mandar por Telegram o WhatsApp.

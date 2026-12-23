@@ -10,6 +10,7 @@ import { PlaylistEditor, AliasModal } from './RetosAdmin';
 import { TelegramModal } from './TelegramAdmin';
 import PorraView from './Porra';
 import Recap from './Recap';
+import TemasUsados from './TemasUsados';
 import './Retos.css';
 
 /* Retos Switcherino:
@@ -81,7 +82,7 @@ function PlaylistTab({ data, me, recargar, selId, onSel }) {
       {!pl ? (
         <EmptyState icon={<Music size={52}/>} title="Todavía no hay ninguna playlist"
           description={data.admin ? 'Crea la primera con «Nueva playlist»: pegas las frases (una por día) y eliges cuándo empieza.' : 'Cuando se arranque la próxima, aquí saldrá la frase de cada día para que pongas tu tema.'}/>
-      ) : <PlaylistView key={pl.id} pl={pl} me={me} admin={data.admin} gente={data.gente || []} recargar={recargar} onEditar={() => setEditar(pl)} onAlias={() => setAlias(true)} onTelegram={() => setTg(true)}/>}
+      ) : <PlaylistView todas={pls} key={pl.id} pl={pl} me={me} admin={data.admin} gente={data.gente || []} recargar={recargar} onEditar={() => setEditar(pl)} onAlias={() => setAlias(true)} onTelegram={() => setTg(true)}/>}
       {editar && <PlaylistEditor pl={editar.id ? editar : null} onClose={() => setEditar(null)} onSaved={async p => { setEditar(null); await recargar(); if (p?.id) onSel(p.id); }}/>}
       {alias && <AliasModal data={data} onClose={() => setAlias(false)} recargar={recargar}/>}
       {tg && <TelegramModal gente={data.gente || []} onClose={() => setTg(false)} recargar={recargar}/>}
@@ -89,7 +90,7 @@ function PlaylistTab({ data, me, recargar, selId, onSel }) {
   );
 }
 
-function PlaylistView({ pl, me, admin, gente, recargar, onEditar, onAlias, onTelegram }) {
+function PlaylistView({ pl, todas, me, admin, gente, recargar, onEditar, onAlias, onTelegram }) {
   const E = estacion(pl.estacion);
   const n = pl.dias.length;
   const terminado = pl.estado === 'terminado' || pl.hoy > n;
@@ -155,6 +156,8 @@ function PlaylistView({ pl, me, admin, gente, recargar, onEditar, onAlias, onTel
 
   return (
     <div className="pl-view" style={{ '--c1': E.c1, '--c2': E.c2 }}>
+      {/* solo mientras dura el reto: al terminar, el listado desaparece */}
+      {!terminado && !borrador && <TemasUsados playlists={todas}/>}
       <div className="pl-hero">
         <div className="pl-hero-ico"><E.Icon size={34}/></div>
         <div className="pl-hero-txt">
