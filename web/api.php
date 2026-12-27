@@ -402,7 +402,7 @@ function tgLog($entradas) {
   jsonTx("$DIR/telegram-log.json", function (&$l) use ($entradas) { foreach ($entradas as $e) $l[] = $e; $l = array_slice($l, -150); });
 }
 // ¿Ese tema ya salió en este evento o en uno anterior? Mismo vídeo de YouTube, o mismo título (sin mayúsculas,
-// acentos, signos ni coletillas entre paréntesis como «(Official)» u «[OST]»). Devuelve dónde (el primero, por fecha del evento) o null.
+// acentos, signos ni coletillas entre paréntesis como «(Official)» u «[OST]»), o las mismas palabras en otro orden. Devuelve dónde (el primero, por fecha del evento) o null.
 function tituloNorm($t) {
   $t = mb_strtolower((string)$t);
   // de lo que va entre paréntesis/corchetes solo se quitan las coletillas («Official», «OST», «HQ»…): «Winter (Ancient)» y «Winter (Nocturne of Ice)» son temas distintos
@@ -410,15 +410,28 @@ function tituloNorm($t) {
   $t = strtr($t, ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u', 'ñ' => 'n']);
   return preg_replace('~[^a-z0-9]+~', '', $t);
 }
+// Las palabras que importan de un título, en cualquier orden: «Outset Island - The Legend of Zelda: The Wind Waker OST» y
+// «The Legend of Zelda The Wind Waker HD OST 'Outset Island'» son el mismo tema. '' si no quedan al menos dos.
+function tituloPalabras($t) {
+  $t = strtr(mb_strtolower((string)$t), ['á' => 'a', 'à' => 'a', 'â' => 'a', 'ä' => 'a', 'ã' => 'a', 'é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e', 'í' => 'i', 'ì' => 'i', 'î' => 'i', 'ï' => 'i',
+    'ó' => 'o', 'ò' => 'o', 'ô' => 'o', 'ö' => 'o', 'õ' => 'o', 'ō' => 'o', 'ú' => 'u', 'ù' => 'u', 'û' => 'u', 'ü' => 'u', 'ū' => 'u', 'ñ' => 'n', 'ç' => 'c', '’' => "'"]);
+  $t = preg_replace("~'s\\b~u", '', $t);
+  $t = preg_replace('~^\s*(?:\d{1,3}\s*[-–—.:)]+\s*|0\d\s+)~u', '', $t);      // número de pista: «18 - …», «07. …»
+  preg_match_all('~[\p{L}\p{N}]+~u', $t, $m);
+  static $sobran = ['the', 'of', 'a', 'an', 'and', 'in', 'to', 'for', 'from', 'de', 'la', 'el', 'los', 'las', 'del', 'y', 'o', 'by', 'ost', 'osts', 'hd', 'hq', 'official', 'oficial', 'original', 'soundtrack',
+    'music', 'musica', 'audio', 'video', 'remaster', 'remastered', 'extended', 'full', 'game', 'videogame', 'theme', 'song', 'bgm', 'vgm', 'version', 'track', '4k', '1080p', 'high', 'quality'];
+  $w = array_values(array_unique(array_diff($m[0], $sobran))); sort($w, SORT_STRING);
+  return count($w) >= 2 ? implode(' ', $w) : '';
+}
 function temaRepetido($yt, $titulo, $pid, $dia, $key) {
-  $d = retosData(); $tn = tituloNorm($titulo); $tn = strlen($tn) >= 6 ? $tn : '';
+  $d = retosData(); $tn = tituloNorm($titulo); $tn = strlen($tn) >= 6 ? $tn : ''; $tp = tituloPalabras($titulo);
   $pls = array_values($d['playlists']);
   usort($pls, function ($a, $b) { return strcmp($a['inicio'] ?? '', $b['inicio'] ?? ''); });
   foreach ($pls as $pl) {
     if (($pl['estado'] ?? '') === 'borrador') continue;
     foreach (($pl['aportes'] ?? []) as $di => $l) foreach ($l as $k => $a) {
       if ($pl['id'] === $pid && (int)$di === (int)$dia && (string)$k === (string)$key) continue;   // es él mismo
-      $igual = ($a['yt'] ?? '') === $yt || ($tn !== '' && tituloNorm($a['titulo'] ?? '') === $tn);
+      $igual = ($a['yt'] ?? '') === $yt || ($tn !== '' && tituloNorm($a['titulo'] ?? '') === $tn) || ($tp !== '' && tituloPalabras($a['titulo'] ?? '') === $tp);
       if ($igual) return ['evento' => $pl['titulo'] ?? $pl['id'], 'pid' => $pl['id'], 'dia' => (int)$di,
         'frase' => $pl['dias'][(int)$di - 1]['t'] ?? '', 'quien' => quienRetos($k, $d['alias'])['display'] ?? (string)$k, 'titulo' => $a['titulo'] ?? ''];
     }

@@ -49,7 +49,7 @@ fs.writeFileSync(path.join(DATA, 'pending.json'), JSON.stringify({ ...(fs.exists
 const SECRET = 'clave-de-prueba-123';
 fs.writeFileSync(path.join(DATA, 'telegram.json'), JSON.stringify({ clave: SECRET }));
 const FALSO = path.join(SRV, 'yt-falso.json');
-fs.writeFileSync(FALSO, JSON.stringify({ ZZZZZZZZZZ1: 'Zelda TOTK - Snowy Theme OST', TTTTTTTTTT1: 'Metroid Prime 4 - Official Trailer', YYYYYYYYYY1: 'Undertale - Snowdin Town', YYYYYYYYYY2: 'Celeste - Resurrections', XXXXXXXXXX1: 'Mario Galaxy - Freezeflame', WWWWWWWWWW1: 'Gusty  Garden Galaxy [Super Mario Galaxy OST]', NNNNNNNNNN1: 'Totally New Song' }));
+fs.writeFileSync(FALSO, JSON.stringify({ ZZZZZZZZZZ1: 'Zelda TOTK - Snowy Theme OST', TTTTTTTTTT1: 'Metroid Prime 4 - Official Trailer', YYYYYYYYYY1: 'Undertale - Snowdin Town', YYYYYYYYYY2: 'Celeste - Resurrections', XXXXXXXXXX1: 'Mario Galaxy - Freezeflame', OOOOOOOOOO1: "The Wind Waker HD OST 'Outset Island'", OOOOOOOOOO2: 'Outset Island - The Wind Waker OST', OOOOOOOOOO3: 'Outset Island 2 - The Wind Waker OST', WWWWWWWWWW1: 'Gusty  Garden Galaxy [Super Mario Galaxy OST]', NNNNNNNNNN1: 'Totally New Song' }));
 const php = spawn('php', ['-S', `127.0.0.1:${PORT}`, '-t', SRV], { stdio: 'ignore', env: { ...process.env, PHP_CLI_SERVER_WORKERS: '4', GV_YT_FALSO: FALSO } });
 const retos = () => JSON.parse(fs.readFileSync(path.join(DATA, 'retos.json'), 'utf8'));
 const aportes = dia => retos().playlists.inv.aportes[dia] || {};
@@ -248,6 +248,15 @@ const DANI = { id: 1005, username: 'soiber', nombre: 'Daniel' };
     assert(!r.j.detalle[0]?.aviso, 'reenviar el suyo propio no cuenta como repetido');
     r = await tg(DANI, 'https://youtu.be/AAAAAAAAAA1');
     assert(/día "1" del evento "Invierno Festivo Switcherino" para la sensación "Frase del día 1"/.test(r.j.detalle[0]?.aviso || ''), 'también dentro de este evento: ' + JSON.stringify(r.j.detalle[0]));
+  });
+
+  await check('Mismo tema con otro vídeo y las palabras en otro orden («HD OST» suelto incluido): avisa; si cambia un número, no', async () => {
+    let r = await tg({ id: 1020, username: 'toad_a', nombre: 'Toad' }, 'https://youtu.be/OOOOOOOOOO1');
+    assert(r.j.detalle[0] && !r.j.detalle[0].aviso, 'el primero no avisa: ' + JSON.stringify(r.j.detalle[0]));
+    r = await tg({ id: 1021, username: 'toad_b', nombre: 'Toad B' }, 'https://youtu.be/OOOOOOOOOO2');
+    assert(/ya ha sido utilizado en el día "3"/.test(r.j.detalle[0]?.aviso || ''), JSON.stringify(r.j.detalle[0]));
+    r = await tg({ id: 1022, username: 'toad_c', nombre: 'Toad C' }, 'https://youtu.be/OOOOOOOOOO3');
+    assert(r.j.detalle[0] && !r.j.detalle[0].aviso, 'con otro número no es el mismo');
   });
 
   await check('Programa del PC: responde en el grupo al mensaje del tema repetido, una sola vez', async () => {

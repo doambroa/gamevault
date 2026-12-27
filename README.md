@@ -34,6 +34,10 @@ Las bases de datos de versiones anteriores se actualizan solas al abrir la 1.8 (
 
 ---
 
+## Avisos de tema repetido (27-12-2026, solo servidor)
+
+- También reconoce el mismo tema con **otro vídeo y el título en otro orden** («Outset Island - … Wind Waker OST» = «… Wind Waker HD OST 'Outset Island'»): compara las palabras del título sin contar las que no dicen nada (OST, HD, Music, Official, the, of…) ni el número de pista del principio.
+
 ## Novedades de la 2.7.2
 
 - **Retos → Playlist: «¿Ya se ha usado tu tema?»** Lo primero del reto en marcha: todos los temas de todos los retos, por orden alfabético, con el reto, el día, la fecha y quién lo puso. Sale plegado, pero **Ctrl+F lo encuentra** y lo despliega solo (`hidden="until-found"`); también tiene su propio buscador (sin fijarse en acentos), que es el que abre Ctrl+F en la app de escritorio y en navegadores sin esa función. No enseña borradores ni lo que alguien haya puesto para mañana. Al terminar el reto, desaparece.
