@@ -36,7 +36,7 @@ Las bases de datos de versiones anteriores se actualizan solas al abrir la 1.8 (
 
 ## Avisos de tema repetido (27-12-2026, solo servidor)
 
-- También reconoce el mismo tema con **otro vídeo y el título en otro orden** («Outset Island - … Wind Waker OST» = «… Wind Waker HD OST 'Outset Island'»): compara las palabras del título sin contar las que no dicen nada (OST, HD, Music, Official, the, of…) ni el número de pista del principio.
+- También reconoce el mismo tema con **otro vídeo y el título en otro orden** («Outset Island - … Wind Waker OST» = «… Wind Waker HD OST 'Outset Island'»): compara las palabras del título sin contar las que no dicen nada (OST, HD, Music, Official, the, of…) ni el número de pista del principio. «VII» = «7» y «The Legend of Zelda» = «Zelda».
 
 ## Novedades de la 2.7.2
 

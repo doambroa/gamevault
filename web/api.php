@@ -420,6 +420,10 @@ function tituloPalabras($t) {
   preg_match_all('~[\p{L}\p{N}]+~u', $t, $m);
   static $sobran = ['the', 'of', 'a', 'an', 'and', 'in', 'to', 'for', 'from', 'de', 'la', 'el', 'los', 'las', 'del', 'y', 'o', 'by', 'ost', 'osts', 'hd', 'hq', 'official', 'oficial', 'original', 'soundtrack',
     'music', 'musica', 'audio', 'video', 'remaster', 'remastered', 'extended', 'full', 'game', 'videogame', 'theme', 'song', 'bgm', 'vgm', 'version', 'track', '4k', '1080p', 'high', 'quality'];
+  // números romanos = arábigos («VII» = «7»); la X suelta solo en Final Fantasy: «Mega Man X» no es «Mega Man 10»
+  static $rom = ['ii' => '2', 'iii' => '3', 'iv' => '4', 'v' => '5', 'vi' => '6', 'vii' => '7', 'viii' => '8', 'ix' => '9', 'xi' => '11', 'xii' => '12', 'xiii' => '13', 'xiv' => '14', 'xv' => '15', 'xvi' => '16'];
+  foreach ($m[0] as $i => $p) $m[0][$i] = $p === 'x' && ($m[0][$i - 1] ?? '') === 'fantasy' ? '10' : ($rom[$p] ?? $p);
+  if (in_array('zelda', $m[0], true)) $m[0] = array_diff($m[0], ['legend']);      // «The Legend of Zelda» = «Zelda»
   $w = array_values(array_unique(array_diff($m[0], $sobran))); sort($w, SORT_STRING);
   return count($w) >= 2 ? implode(' ', $w) : '';
 }

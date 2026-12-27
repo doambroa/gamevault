@@ -259,6 +259,15 @@ const DANI = { id: 1005, username: 'soiber', nombre: 'Daniel' };
     assert(r.j.detalle[0] && !r.j.detalle[0].aviso, 'con otro número no es el mismo');
   });
 
+  await check('Títulos: romanos = números y «The Legend of Zelda» = «Zelda», sin confundir «Mega Man X» con el 10', async () => {
+    const src = fs.readFileSync(path.join(APP, 'web/api.php'), 'utf8').match(/^function tituloPalabras\b[\s\S]*?^}\n/m)[0];
+    const pares = [["Final Fantasy VII - Aerith's Theme", "Final Fantasy 7 - Aerith's Theme", true], ['Final Fantasy X - Besaid', 'Besaid (Final Fantasy 10 OST)', true],
+      ['Snowpeak - Zelda Twilight Princess', 'Snowpeak - The Legend of Zelda: Twilight Princess OST', true], ['Mega Man X - Title', 'Mega Man 10 - Title', false],
+      ['Final Fantasy VII - Main Theme', 'Final Fantasy VIII - Main Theme', false], ['Legend of Mana - Domina', 'Mana - Domina', false]];
+    const r = JSON.parse(execFileSync('php', ['-r', src + 'echo json_encode(array_map(function ($p) { $x = tituloPalabras($p[0]); return $x !== "" && $x === tituloPalabras($p[1]); }, json_decode($argv[1], true)));', JSON.stringify(pares)]).toString());
+    pares.forEach((p, i) => assert(r[i] === p[2], p[0] + ' / ' + p[1] + ' → ' + r[i]));
+  });
+
   await check('Programa del PC: responde en el grupo al mensaje del tema repetido, una sola vez', async () => {
     MSGS.push({ id: 907, date: unixDia(0, 0) + 600, message: 'este https://youtu.be/VVVVVVVVVV1', sender: PEACH, senderId: 2001 });
     const c = cfgPc(); c.servidor = URL0; fs.writeFileSync(prog.CFG, JSON.stringify(c));
