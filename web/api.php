@@ -215,7 +215,7 @@ function ytTitulo($id) {
   if (function_exists('curl_init')) {
     $ch = curl_init($u);
     curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 6, CURLOPT_CONNECTTIMEOUT => 4] + (isset($ctx['ssl']) ? [CURLOPT_CAINFO => $ctx['ssl']['cafile']] : []));
-    $r = curl_exec($ch); curl_close($ch);
+    $r = curl_exec($ch);
   } else $r = @file_get_contents($u, false, stream_context_create($ctx));
   $j = $r ? json_decode($r, true) : null;
   return is_array($j) && !empty($j['title']) ? ['titulo' => mb_substr($j['title'], 0, 200), 'canal' => mb_substr((string)($j['author_name'] ?? ''), 0, 80)] : null;
@@ -247,7 +247,7 @@ function postVarios($pets) {
   }
   do { $st = curl_multi_exec($m, $act); if ($act) curl_multi_select($m, 1); } while ($act && $st === CURLM_OK);
   $r = [];
-  foreach ($hs as $h) { $r[] = [(int)curl_getinfo($h, CURLINFO_HTTP_CODE), (string)(curl_multi_getcontent($h) ?: curl_error($h))]; curl_multi_remove_handle($m, $h); curl_close($h); }
+  foreach ($hs as $h) { $r[] = [(int)curl_getinfo($h, CURLINFO_HTTP_CODE), (string)(curl_multi_getcontent($h) ?: curl_error($h))]; curl_multi_remove_handle($m, $h); }
   curl_multi_close($m);
   return $r;
 }
