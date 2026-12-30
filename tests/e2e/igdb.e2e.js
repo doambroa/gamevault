@@ -1,5 +1,5 @@
 // E2E del buscador IGDB (a través de api.php, con un IGDB de mentira), la lista de plataformas con miniaturas y el precio de salida.
-//   node tests/e2e/igdb.e2e.js
+//   node tests/e2e/igdb.e2e.js   ·   SIN_CURL=1 node tests/e2e/igdb.e2e.js (PHP sin curl, como viene XAMPP)
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path'), os = require('os'), http = require('http'), { spawn, execFileSync } = require('child_process');
 const elegirPlat = require('./elegirPlat');
@@ -52,7 +52,7 @@ const DATA = path.join(SRV, 'gamevault/data'); fs.mkdirSync(DATA, { recursive: t
 fs.mkdirSync(path.join(SRV, 'creditos/data'), { recursive: true });
 fs.writeFileSync(path.join(SRV, 'creditos/api.php'), '<?php // simulada');
 execFileSync('php', ['-r', `$h = password_hash('prueba1', PASSWORD_DEFAULT); $u = []; foreach (['soiber','luigi64'] as $k) $u[$k] = ['hash'=>$h,'display'=>$k,'created'=>'2026-10-31','public'=>false]; file_put_contents($argv[1].'/users.json', json_encode($u));`, path.join(SRV, 'creditos/data')]);
-const php = spawn('php', ['-S', `127.0.0.1:${PORT}`, '-t', SRV], { stdio: 'ignore', env: { ...process.env, PHP_CLI_SERVER_WORKERS: '4', GV_IGDB_FALSO: `http://127.0.0.1:${PIG}`, NO_PROXY: '127.0.0.1', no_proxy: '127.0.0.1' } });
+const php = spawn('php', [...(process.env.SIN_CURL ? ['-d', 'disable_functions=curl_init,curl_multi_init'] : []), '-S', `127.0.0.1:${PORT}`, '-t', SRV], { stdio: 'ignore', env: { ...process.env, PHP_CLI_SERVER_WORKERS: '4', GV_IGDB_FALSO: `http://127.0.0.1:${PIG}`, NO_PROXY: '127.0.0.1', no_proxy: '127.0.0.1' } });
 
 async function sesion(user) {
   let cookie = '';

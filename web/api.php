@@ -238,7 +238,16 @@ function igdbCfg() { global $DIR; return readJson("$DIR/igdb.json", []); }
 function postVarios($pets) {
   $ca = null;
   foreach ([ini_get('curl.cainfo'), ini_get('openssl.cafile'), dirname(PHP_BINARY) . '/extras/ssl/cacert.pem', 'C:/xampp/php/extras/ssl/cacert.pem', 'C:/xampp/apache/bin/curl-ca-bundle.crt'] as $c) if ($c && @is_file($c)) { $ca = $c; break; }
-  if (!function_exists('curl_multi_init')) return array_map(function () { return [0, 'PHP no tiene curl activado']; }, $pets);
+  if (!function_exists('curl_multi_init')) return array_map(function ($p) use ($ca) {      // XAMPP trae curl desactivado: se hace con PHP a secas, una tras otra
+    [$url, $cab, $cuerpo] = $p;
+    if (!preg_grep('/^content-type:/i', $cab)) $cab[] = 'Content-Type: application/x-www-form-urlencoded';
+    $cab[] = 'User-Agent: GameVault'; $cab[] = 'Connection: close';
+    $h = @fopen($url, 'rb', false, stream_context_create(['http' => ['method' => 'POST', 'header' => implode("\r\n", $cab), 'content' => $cuerpo, 'timeout' => 12, 'ignore_errors' => true]] + ($ca ? ['ssl' => ['cafile' => $ca]] : [])));
+    if (!$h) return [0, (string)(error_get_last()['message'] ?? '')];
+    $cod = 0; foreach ((stream_get_meta_data($h)['wrapper_data'] ?? []) as $l) if (preg_match('~^HTTP/\S+ (\d{3})~', $l, $m)) $cod = (int)$m[1];
+    $t = (string)stream_get_contents($h); fclose($h);
+    return [$cod, $t];
+  }, $pets);
   $m = curl_multi_init(); $hs = [];
   foreach ($pets as [$url, $cab, $cuerpo]) {
     $h = curl_init($url);
