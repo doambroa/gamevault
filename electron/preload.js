@@ -34,6 +34,8 @@ contextBridge.exposeInMainWorld('api', {
     ventasFetch:     (d)  => ipcRenderer.invoke('j:ventasFetch', d),
     metacriticFetch: (d)  => ipcRenderer.invoke('j:metacriticFetch', d),
     metacriticRellenar: () => ipcRenderer.invoke('j:metacriticRellenar'),
+    precioBuscar:    (d)  => ipcRenderer.invoke('j:precioBuscar', d),
+    precioRellenar:  ()   => ipcRenderer.invoke('j:precioRellenar'),
   },
   deseos: {
     getAll:          ()  => ipcRenderer.invoke('d:all'),

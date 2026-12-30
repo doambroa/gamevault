@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Trash2, Plus, ArrowUp, ArrowDown, Search, Loader, Download, ChevronDown, Gamepad2, Wand2 } from 'lucide-react';
 import { Modal, Btn } from '../components/ui/index';
 import { guardarPlaylist, guardarPorra, borrarReto, aliasReto } from '../community/account';
-import { searchGames } from '../utils/rawg';
+import { searchGames } from '../utils/buscador';
 import { thumb } from '../utils/imgSrc';
 import { ESTACIONES, limpiarFrases, fechaDia, fmtDia } from './util';
 import { TGA_2026 } from './tga2026';
@@ -141,7 +141,7 @@ export function PorraEditor({ po, onClose, onSaved }) {
     if (f.categorias.length && !window.confirm('¿Cambiar las categorías por las de The Game Awards 2026?')) return;
     setF(x => ({ ...x, categorias: JSON.parse(JSON.stringify(TGA_2026.categorias)) }));
   };
-  // Portada de RAWG para un nominado (o el juego de su subtítulo, p. ej. en «Mejor interpretación»)
+  // Portada para un nominado (o el juego de su subtítulo, p. ej. en «Mejor interpretación»)
   const buscarUna = async (ci, ni, siguiente = false) => {
     const n = f.categorias[ci].nominados[ni];
     const q = (/interpret|performance/i.test(f.categorias[ci].nombre) && n.sub) ? n.sub : n.n;
@@ -204,7 +204,7 @@ export function PorraEditor({ po, onClose, onSaved }) {
                       <input className="field-input" value={n.n} placeholder="Nombre" onChange={e => setNom(ci, ni, 'n', e.target.value)}/>
                       <input className="field-input" value={n.sub || ''} placeholder="Subtítulo (estudio, juego…)" onChange={e => setNom(ci, ni, 'sub', e.target.value)}/>
                       <input className="field-input" value={n.img || ''} placeholder="Imagen (https://…)" onChange={e => setNom(ci, ni, 'img', e.target.value)}/>
-                      <button className="icon-btn" title={n.img ? 'Probar otra portada de RAWG' : 'Buscar portada en RAWG'} onClick={() => buscarUna(ci, ni, !!n.img)} disabled={!!buscando}>{buscando === ci + ':' + ni ? <Loader size={14} className="spin"/> : <Search size={14}/>}</button>
+                      <button className="icon-btn" title={n.img ? 'Probar otra portada' : 'Buscar portada'} onClick={() => buscarUna(ci, ni, !!n.img)} disabled={!!buscando}>{buscando === ci + ':' + ni ? <Loader size={14} className="spin"/> : <Search size={14}/>}</button>
                       <button className="icon-btn" title="Quitar" onClick={() => setCat(ci, x => ({ ...x, nominados: x.nominados.filter((_, k) => k !== ni) }))}><Trash2 size={14}/></button>
                     </div>
                   ))}

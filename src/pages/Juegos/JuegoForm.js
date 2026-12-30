@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Image, Loader, Search } from 'lucide-react';
 import { Modal, Input, Select, Textarea, Btn, ImgThumbs, CoverPicker } from '../../components/ui/index';
-import { searchGames, rawgToJuego, getGameDetails, getGameScreenshots, PLATAFORMA_RAWG } from '../../utils/rawg';
+import { searchGames, rawgToJuego, getGameDetails, getGameScreenshots } from '../../utils/buscador';
+import Sugerencias from '../../components/Sugerencias';
+import PlataformaSelect from '../../components/PlataformaSelect';
 import Metacritic from '../../components/Metacritic';
-import { claveConsola } from '../../data/consolas';
+import { claveConsola, consolaPorClave, precioSalidaJuego, eur } from '../../data/consolas';
 import { parseImgs } from '../../utils/imgSrc';
 
 const GENEROS  = ['Acción','Aventura','RPG','Deportes','Carreras','Plataformas','Shooter','Estrategia','Simulación','Lucha','Puzzle','Terror','MMORPG','Indie','Música','Otro'];
@@ -13,7 +15,7 @@ const MODOS    = ['Un jugador','Multijugador local','Multijugador online','Coope
 const EMPTY    = {plataformaId:'',nombre:'',precio:'',genero:'',numeroDeJugadores:'',
   modoDeJuego:'',desarrolladora:'',fechaAdquisicion:'',fechaLanzamiento:'',
   region:'',idiomas:'',estado:'',comentarios:'',imagenes:[],
-  valoracion:'',prestadoA:'',fechaPrestamo:'',unidades:1,tituloOriginal:'',prestadoUsuario:'',metacritic:''};
+  valoracion:'',prestadoA:'',fechaPrestamo:'',unidades:1,tituloOriginal:'',prestadoUsuario:'',metacritic:'',precioSalida:'',precioSalidaFuente:''};
 
 export default function JuegoForm({open, initial, onClose, onSave, plataformas=[], plataformaId, lockPlataforma}) {
   const [f, setF]             = useState(EMPTY);
@@ -52,35 +54,38 @@ export default function JuegoForm({open, initial, onClose, onSave, plataformas=[
   }, []);
 
   // ── Debounced AJAX search while typing ───────────────────────────────────
-  // Si ya se ha elegido la consola, RAWG busca solo juegos de esa consola (si no hay ninguno, en todas)
+  // Si ya se ha elegido la consola, se buscan solo juegos de esa consola (si no hay ninguno, en todas)
   const platActual = (lockPlataforma ? plataformas[0] : plataformas.find(p => String(p.id) === String(f.plataformaId))) || null;
-  const rawgPlat = platActual ? PLATAFORMA_RAWG[claveConsola(platActual.nombre)] || null : null;
+  const clavePlat = platActual && consolaPorClave(claveConsola(platActual.nombre)) ? claveConsola(platActual.nombre) : null;
+  const turno = useRef(0);          // las respuestas pueden llegar desordenadas: solo vale la de la última búsqueda
   const [sugTodas, setSugTodas] = useState(false);      // true = no había nada en esa consola y se muestra de todas
   const buscar = useCallback(async (val, plat) => {
+    const yo = ++turno.current;
     setSugLoading(true);
     try {
       let results = (await searchGames(val, 8, plat)).filter(g => g.background_image);
       let todas = false;
       if (plat && !results.length) { results = (await searchGames(val, 8)).filter(g => g.background_image); todas = true; }
+      if (yo !== turno.current) return;
       setSuggestions(results); setSugTodas(todas);
       setShowSug(true);
-    } catch { setSuggestions([]); }
-    setSugLoading(false);
+    } catch { if (yo === turno.current) setSuggestions([]); }
+    if (yo === turno.current) setSugLoading(false);
   }, []);
   const handleNombreChange = useCallback(e => {
     const val = e.target.value;
     setF(v => ({...v, nombre: val}));
     setShowSug(false);
-    clearTimeout(debounceRef.current);
-    if (val.trim().length < 2) { setSuggestions([]); return; }
+    clearTimeout(debounceRef.current); turno.current++;
+    if (val.trim().length < 2) { setSuggestions([]); setSugLoading(false); return; }
     setSugLoading(true);
-    debounceRef.current = setTimeout(() => buscar(val, rawgPlat), 400); // 400ms debounce — espera a que el usuario pare de escribir
-  }, [buscar, rawgPlat]);
+    debounceRef.current = setTimeout(() => buscar(val, clavePlat), 400); // 400ms debounce — espera a que el usuario pare de escribir
+  }, [buscar, clavePlat]);
   // al cambiar de consola con un nombre ya escrito, se vuelve a buscar
   useEffect(() => {
     if (!open || f.nombre.trim().length < 2 || !document.activeElement || !sugRef.current?.contains(document.activeElement)) return;
-    buscar(f.nombre, rawgPlat);
-  }, [rawgPlat]);   // eslint-disable-line react-hooks/exhaustive-deps
+    buscar(f.nombre, clavePlat);
+  }, [clavePlat]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Al seleccionar una sugerencia — rellena todos los campos ─────────────
   const handleSelectSuggestion = useCallback(async game => {
@@ -105,14 +110,35 @@ export default function JuegoForm({open, initial, onClose, onSave, plataformas=[
         fechaLanzamiento: data.fechaLanzamiento || v.fechaLanzamiento,
         imagenes:         imagenes.length ? imagenes : v.imagenes,
         comentarios:      v.comentarios || (details.description_raw||'').slice(0, 200),
-        // la nota de Metacritic viene con el juego elegido en RAWG
+        // la nota de Metacritic viene con el juego elegido (si es de RAWG)
         ...(Number.isFinite(details.metacritic) ? { metacritic: details.metacritic, metacriticNombre: details.name } : {}),
       }));
+      setSugLoading(false);
+      return { nombre: details.name || game.name, fechaLanzamiento: data.fechaLanzamiento };
     } catch (e) {
       console.error('Error fetching game details:', e);
     }
     setSugLoading(false);
   }, []);
+
+  // Precio de salida: al elegir un juego (o con el botón) se mira en la tienda oficial de su consola. Nunca toca lo que se pagó.
+  const [pBusca, setPBusca] = useState('');
+  const buscarPrecio = async (d, amano = false) => {
+    if (!window.api?.juegos?.precioBuscar || !platActual) return;
+    setPBusca('…');
+    const r = await window.api.juegos.precioBuscar({ ...d, plataforma: platActual.nombre }).catch(e => ({ error: e.message }));
+    setPBusca(r?.ok ? '' : amano ? (r?.error || 'No se ha encontrado el precio exacto; puedes ponerlo a mano') : '');
+    setF(v => {
+      if (v.nombre !== d.nombre) return v;                                   // ya se eligió otro
+      if (!amano && v.precioSalida !== '' && !v.precioSalidaFuente) return v;   // puesto a mano: se respeta
+      return r?.ok ? { ...v, precioSalida: r.precio, precioSalidaFuente: r.fuente } : v.precioSalidaFuente && !amano ? { ...v, precioSalida: '', precioSalidaFuente: '' } : v;
+    });
+  };
+  const elegirSugerencia = async g => {
+    const d = await handleSelectSuggestion(g);
+    buscarPrecio({ nombre: d?.nombre || g.name, fechaLanzamiento: d?.fechaLanzamiento || g.released });
+  };
+  const habitual = platActual ? precioSalidaJuego({}, platActual.nombre) : null;
 
   const s = k => e => setF(v => ({...v, [k]: e.target.value}));
 
@@ -140,10 +166,8 @@ export default function JuegoForm({open, initial, onClose, onSave, plataformas=[
           {lockPlataforma
             ? <div className="field"><label className="field-label">Plataforma</label>
                 <input className="field-input" disabled value={plataformas[0]?.nombre||'—'}/></div>
-            : <Select label="Plataforma *" value={f.plataformaId} onChange={s('plataformaId')} error={err.plataformaId}>
-                <option value="">-- Selecciona --</option>
-                {plataformas.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
-              </Select>
+            : <PlataformaSelect label="Plataforma *" value={f.plataformaId} onChange={v => setF(x => ({ ...x, plataformaId: v }))} error={err.plataformaId}
+                grupos={[{ opciones: plataformas.map(p => ({ value: p.id, nombre: p.nombre })) }]}/>
           }
 
           {/* Nombre con AJAX autocomplete */}
@@ -153,10 +177,10 @@ export default function JuegoForm({open, initial, onClose, onSave, plataformas=[
               {sugLoading && <Loader size={12} className="spin" style={{marginLeft:6,color:'var(--cyan)'}}/>}
               {!sugLoading && f.nombre.length >= 2 &&
                 <span style={{fontSize:10,color:'var(--text-3)',marginLeft:6}}>
-                  {rawgPlat ? `Buscando en RAWG solo juegos de ${platActual.nombre}…` : 'Buscando en RAWG mientras escribes…'}
+                  {clavePlat ? `Buscando solo juegos de ${platActual.nombre}…` : 'Buscando mientras escribes…'}
                 </span>
               }
-              {!rawgPlat && !lockPlataforma && !f.plataformaId && f.nombre.length < 2 &&
+              {!clavePlat && !lockPlataforma && !f.plataformaId && f.nombre.length < 2 &&
                 <span className="jf-tip">Elige antes la plataforma y solo te saldrán juegos de esa consola</span>}
             </label>
             <div style={{position:'relative'}}>
@@ -175,26 +199,7 @@ export default function JuegoForm({open, initial, onClose, onSave, plataformas=[
             {err.nombre && <span className="field-error">{err.nombre}</span>}
 
             {/* Dropdown de sugerencias */}
-            {showSug && suggestions.length > 0 && (
-              <div className="sug-dropdown">
-                {sugTodas && <div className="sug-aviso">No hay nada de {platActual?.nombre} con ese nombre en RAWG: te enseño de todas las consolas</div>}
-                {suggestions.map(game => (
-                  <div key={game.id} className="sug-item"
-                    onMouseDown={e => { e.preventDefault(); handleSelectSuggestion(game); }}>
-                    {game.background_image &&
-                      <img className="sug-img" src={game.background_image} alt=""/>}
-                    <div className="sug-info">
-                      <p className="sug-name">{game.name}</p>
-                      <p className="sug-meta">
-                        {game.released || ''}
-                        {game.genres?.length ? ` · ${game.genres[0].name}` : ''}
-                      </p>
-                    </div>
-                    <div className="sug-hint">↵ autorellenar</div>
-                  </div>
-                ))}
-              </div>
-            )}
+            {showSug && <Sugerencias juegos={suggestions} avisoTodas={sugTodas ? platActual?.nombre : null} onElegir={elegirSugerencia}/>}
           </div>
 
           <Input label="Título original o en inglés (opcional)" value={f.tituloOriginal||''} onChange={s('tituloOriginal')}
@@ -241,7 +246,21 @@ export default function JuegoForm({open, initial, onClose, onSave, plataformas=[
               {REGIONES.map(r => <option key={r}>{r}</option>)}
             </Select>
             <Input label="Idiomas" value={f.idiomas} onChange={s('idiomas')} placeholder="ES, EN…"/>
-            <Input label="Precio (€)" type="number" step="0.01" value={f.precio} onChange={s('precio')} placeholder="0.00"/>
+          </div>
+
+          <div className="grid-2">
+            <Input label="Lo que pagué (€)" type="number" step="0.01" min="0" value={f.precio} onChange={s('precio')} placeholder="0.00"/>
+            <div className="field">
+              <label className="field-label" htmlFor="jf-salida">Precio de salida (€)</label>
+              <input id="jf-salida" className="field-input" type="number" step="0.01" min="0" value={f.precioSalida ?? ''}
+                placeholder={habitual ? `≈ ${habitual.precio}` : '—'} onChange={e => { const x = e.target.value; setPBusca(''); setF(v => ({ ...v, precioSalida: x, precioSalidaFuente: '' })); }}/>
+              <span className="jf-precio-nota">
+                {pBusca === '…' ? 'Buscando el precio…' : pBusca || (f.precioSalidaFuente ? `Precio oficial en ${f.precioSalidaFuente}: ${eur(f.precioSalida)}`
+                  : f.precioSalida !== '' ? 'Puesto a mano' : habitual ? `Sin precio exacto. Lo habitual en ${platActual.nombre}: unos ${habitual.precio} €` : 'Si lo sabes, ponlo a mano')}
+                {pBusca !== '…' && /switch|\bpc\b|windows/i.test(platActual?.nombre || '') && f.nombre.trim().length > 1 &&
+                  <> <button type="button" className="gv-link" onClick={() => buscarPrecio({ nombre: f.nombre, tituloOriginal: f.tituloOriginal, fechaLanzamiento: f.fechaLanzamiento }, true)}>Buscar</button></>}
+              </span>
+            </div>
           </div>
 
           <div className="grid-3">
@@ -289,7 +308,7 @@ export default function JuegoForm({open, initial, onClose, onSave, plataformas=[
             </div>
           </div>
 
-          {/* Nota de Metacritic: llega sola al elegir el juego de la lista de RAWG o se busca después; se puede poner a mano */}
+          {/* Nota de Metacritic: llega sola al elegir el juego (si viene de RAWG) o se busca después; se puede poner a mano */}
           <div className="field jf-meta">
             <label className="field-label" htmlFor="jf-metacritic">Nota de Metacritic</label>
             <div style={{ display:'flex', alignItems:'center', gap:10 }}>

@@ -124,7 +124,7 @@ function makeBackup($motivo = 'semanal') {
   $pack = ['gamevault' => 'copia', 'fecha' => date('c'), 'motivo' => $motivo, 'ficheros' => []];
   foreach (glob("$DIR/*.json") ?: [] as $f) {
     $n = basename($f);
-    if ($n === 'tokens.json') continue;                     // las sesiones de los aparatos no se copian
+    if ($n === 'tokens.json' || $n === 'igdb.json') continue;   // ni las sesiones de los aparatos ni las claves de IGDB se copian
     $pack['ficheros'][$n] = json_decode(file_get_contents($f), true);
   }
   $json = json_encode($pack, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -220,6 +220,144 @@ function ytTitulo($id) {
   $j = $r ? json_decode($r, true) : null;
   return is_array($j) && !empty($j['title']) ? ['titulo' => mb_substr($j['title'], 0, 200), 'canal' => mb_substr((string)($j['author_name'] ?? ''), 0, 80)] : null;
 }
+// ── IGDB (base de datos de juegos de Twitch) ──────────────────────────────────────────────────────
+// Las claves las pone un administrador en Ajustes y solo viven aquí, en data/igdb.json: nunca se devuelven.
+// IGDB no se puede llamar desde el navegador (sin CORS y con clave secreta), así que buscan todos a través del servidor.
+const IGDB_PLAT = [   // clave de consola de la app (imagen de src/data/consolas.js) → plataformas de IGDB
+  'nes' => [18, 99], 'snes' => [19, 58], 'virtual-boy' => [87], 'nintendo-64' => [4], 'gamecube' => [21], 'wii' => [5], 'wii-u' => [41],
+  'switch' => [130], 'switch-2' => [508], 'game-boy' => [33], 'game-boy-color' => [22], 'game-boy-advance' => [24], 'nintendo-ds' => [20, 159], 'nintendo-3ds' => [37, 137],
+  'playstation' => [7], 'playstation-2' => [8], 'playstation-3' => [9], 'playstation-4' => [48], 'playstation-5' => [167], 'psp' => [38], 'ps-vita' => [46],
+  'master-system' => [64], 'mega-drive' => [29], 'mega-cd' => [78], '32x' => [30], 'saturn' => [32], 'dreamcast' => [23], 'game-gear' => [35],
+  'xbox' => [11], 'xbox-360' => [12], 'xbox-one' => [49], 'xbox-series-x' => [169], 'xbox-series-s' => [169], 'pc' => [6, 13],
+  'neo-geo-aes' => [80, 79], 'neo-geo-cd' => [136], 'neo-geo-pocket-color' => [120, 119], 'atari-2600' => [59], 'atari-lynx' => [61], 'atari-jaguar' => [62],
+  'commodore-64' => [15], 'amiga' => [16], 'amiga-cd32' => [114], 'zx-spectrum' => [26], 'amstrad-cpc' => [25], 'msx' => [27, 53],
+  'pc-engine' => [86, 150], 'wonderswan' => [57], 'wonderswan-color' => [123], '3do' => [50], 'cd-i' => [117], 'arcade' => [52],
+];
+function igdbCfg() { global $DIR; return readJson("$DIR/igdb.json", []); }
+// Varias peticiones POST a la vez. Devuelve [[codigo, texto], …]; código 0 = no se pudo conectar
+function postVarios($pets) {
+  $ca = null;
+  foreach ([ini_get('curl.cainfo'), ini_get('openssl.cafile'), dirname(PHP_BINARY) . '/extras/ssl/cacert.pem', 'C:/xampp/php/extras/ssl/cacert.pem', 'C:/xampp/apache/bin/curl-ca-bundle.crt'] as $c) if ($c && @is_file($c)) { $ca = $c; break; }
+  if (!function_exists('curl_multi_init')) return array_map(function () { return [0, 'PHP no tiene curl activado']; }, $pets);
+  $m = curl_multi_init(); $hs = [];
+  foreach ($pets as [$url, $cab, $cuerpo]) {
+    $h = curl_init($url);
+    curl_setopt_array($h, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $cuerpo, CURLOPT_HTTPHEADER => $cab, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 12, CURLOPT_CONNECTTIMEOUT => 6, CURLOPT_ENCODING => ''] + ($ca ? [CURLOPT_CAINFO => $ca] : []));
+    curl_multi_add_handle($m, $h); $hs[] = $h;
+  }
+  do { $st = curl_multi_exec($m, $act); if ($act) curl_multi_select($m, 1); } while ($act && $st === CURLM_OK);
+  $r = [];
+  foreach ($hs as $h) { $r[] = [(int)curl_getinfo($h, CURLINFO_HTTP_CODE), (string)(curl_multi_getcontent($h) ?: curl_error($h))]; curl_multi_remove_handle($m, $h); curl_close($h); }
+  curl_multi_close($m);
+  return $r;
+}
+// Pide un permiso temporal a Twitch (dura unos 60 días). → [token, caduca] o texto con el error
+function igdbToken($id, $secreto) {
+  $u = getenv('GV_IGDB_FALSO') ? getenv('GV_IGDB_FALSO') . '/token' : 'https://id.twitch.tv/oauth2/token';
+  [$cod, $txt] = postVarios([[$u, [], http_build_query(['client_id' => $id, 'client_secret' => $secreto, 'grant_type' => 'client_credentials'])]])[0];
+  $j = json_decode($txt, true);
+  if ($cod === 200 && !empty($j['access_token'])) return [$j['access_token'], time() + max(60, (int)($j['expires_in'] ?? 3600) - 600)];
+  if ($cod === 0) return 'El servidor no pudo conectar con Twitch';
+  return $cod === 400 || $cod === 403 || $cod === 401 ? 'Twitch no acepta esas claves: revisa el Client ID y el Client Secret' : "Twitch respondió $cod";
+}
+// Consultas a /v4/games. Renueva el permiso si ha caducado. → lista de listas, o texto con el error
+function igdbGames($consultas, $reintento = false) {
+  global $DIR;
+  $c = igdbCfg(); if (empty($c['id']) || empty($c['secreto'])) return 'IGDB no está configurado';
+  if (empty($c['token']) || ($c['caduca'] ?? 0) < time() || $reintento) {
+    $t = igdbToken($c['id'], $c['secreto']); if (is_string($t)) return $t;
+    [$c['token'], $c['caduca']] = $t;
+    jsonTx("$DIR/igdb.json", function (&$d) use ($t) { $d['token'] = $t[0]; $d['caduca'] = $t[1]; });
+  }
+  $u = (getenv('GV_IGDB_FALSO') ?: 'https://api.igdb.com/v4') . '/games';
+  $cab = ['Client-ID: ' . $c['id'], 'Authorization: Bearer ' . $c['token'], 'Accept: application/json', 'Content-Type: text/plain'];
+  $pide = function ($qs) use ($u, $cab) { return postVarios(array_map(function ($q) use ($u, $cab) { return [$u, $cab, $q]; }, $qs)); };
+  $rs = $pide($consultas);
+  $cods = array_column($rs, 0);
+  if (in_array(401, $cods, true) && !$reintento) return igdbGames($consultas, true);
+  if (in_array(429, $cods, true)) { usleep(1100000); $rs = $pide($consultas); }      // máximo 4 por segundo entre todos
+  $ok = [];
+  foreach ($rs as [$cod, $txt]) { $j = json_decode($txt, true); if ($cod === 200 && is_array($j)) $ok[] = $j; }
+  if (!$ok) return $rs[0][0] === 0 ? 'El servidor no pudo conectar con IGDB' : 'IGDB respondió ' . $rs[0][0];
+  return $ok;
+}
+function igdbNorm($s) {
+  $s = mb_strtolower((string)$s, 'UTF-8');
+  $s = strtr($s, ['á'=>'a','à'=>'a','ä'=>'a','â'=>'a','é'=>'e','è'=>'e','ë'=>'e','ê'=>'e','í'=>'i','ï'=>'i','î'=>'i','ó'=>'o','ö'=>'o','ô'=>'o','ō'=>'o','ú'=>'u','ü'=>'u','û'=>'u','ū'=>'u','ñ'=>'n','ç'=>'c','&'=>' and ']);
+  $s = preg_replace("/['’`´]/u", '', $s);
+  return trim(preg_replace('/[^a-z0-9]+/', ' ', $s));
+}
+function igdbGenero($g) {
+  $n = array_column($g['genres'] ?? [], 'name'); $temas = array_column($g['themes'] ?? [], 'name');
+  $orden = ['Role-playing (RPG)' => 'RPG', 'Fighting' => 'Lucha', 'Racing' => 'Carreras', 'Sport' => 'Deportes', 'Platform' => 'Plataformas', 'Shooter' => 'Shooter',
+    'Real Time Strategy (RTS)' => 'Estrategia', 'Turn-based strategy (TBS)' => 'Estrategia', 'Tactical' => 'Estrategia', 'Strategy' => 'Estrategia', 'MOBA' => 'Estrategia',
+    'Music' => 'Música', 'Puzzle' => 'Puzzle', 'Simulator' => 'Simulación', "Hack and slash/Beat 'em up" => 'Acción', 'Arcade' => 'Acción',
+    'Adventure' => 'Aventura', 'Point-and-click' => 'Aventura', 'Visual Novel' => 'Aventura', 'Indie' => 'Indie'];
+  if (in_array('Horror', $temas, true) && !in_array('Role-playing (RPG)', $n, true)) return 'Terror';
+  foreach ($orden as $k => $v) if (in_array($k, $n, true)) return $v;
+  return $n ? 'Otro' : null;
+}
+// Fecha de salida en Europa (o mundial) en esa consola; si no, la primera de esa consola; si no, la primera de todas
+function igdbFecha($g, $plats) {
+  $mejor = null; $pn = 9;
+  foreach (($g['release_dates'] ?? []) as $r) {
+    if (empty($r['date'])) continue;
+    $suya = !$plats || in_array((int)($r['platform'] ?? 0), $plats, true); if (!$suya) continue;
+    $reg = strtolower((string)(is_array($r['release_region'] ?? null) ? ($r['release_region']['region'] ?? '') : ''));
+    $p = $reg === 'europe' ? 0 : ($reg === 'worldwide' ? 1 : 2);
+    if (!$plats) $p = 2;                                   // sin consola elegida: la primera salida
+    if ($p < $pn || ($p === $pn && $r['date'] < $mejor)) { $mejor = $r['date']; $pn = $p; }
+  }
+  if ($mejor === null) $mejor = $g['first_release_date'] ?? null;
+  return $mejor === null ? null : gmdate('Y-m-d', (int)$mejor);
+}
+function igdbJuego($g, $plats) {
+  $img = function ($i, $t) { return !empty($i['image_id']) && preg_match('/^[a-z0-9_]+$/i', $i['image_id']) ? "https://images.igdb.com/igdb/image/upload/$t/{$i['image_id']}.jpg" : null; };
+  $des = null;
+  foreach (($g['involved_companies'] ?? []) as $c) if (!empty($c['developer']) && !empty($c['company']['name'])) { $des = $c['company']['name']; break; }
+  $caps = array_values(array_filter(array_map(function ($s) use ($img) { return $img($s, 't_1080p'); }, array_slice(array_merge($g['screenshots'] ?? [], $g['artworks'] ?? []), 0, 6))));
+  return ['id' => 'igdb:' . (int)$g['id'], 'nombre' => (string)$g['name'], 'fecha' => igdbFecha($g, $plats), 'genero' => igdbGenero($g), 'desarrolladora' => $des,
+    'portada' => isset($g['cover']) ? $img($g['cover'], 't_cover_big_2x') : null, 'capturas' => $caps,
+    'descripcion' => mb_substr((string)($g['summary'] ?? ''), 0, 600), 'plataformas' => array_values(array_filter(array_column($g['platforms'] ?? [], 'name')))];
+}
+// Busca juegos por nombre (también a medio escribir), solo de una consola si se indica. → lista ordenada o texto con el error
+function igdbBuscar($q, $clave, $n) {
+  $q = trim(preg_replace('/\s+/u', ' ', preg_replace('/["\\\\*;{}\x00-\x1f]+/u', ' ', $q)));
+  if (mb_strlen($q) < 2) return [];
+  $q = mb_substr($q, 0, 80);
+  $plats = IGDB_PLAT[$clave] ?? [];
+  $campos = 'fields name,cover.image_id,first_release_date,genres.name,themes.name,platforms.name,involved_companies.developer,involved_companies.company.name,screenshots.image_id,artworks.image_id,summary,alternative_names.name,game_type,total_rating_count,hypes,release_dates.date,release_dates.platform,release_dates.release_region.region;';
+  $basico = 'fields name,cover.image_id,first_release_date,genres.name,platforms.name,involved_companies.developer,involved_companies.company.name,screenshots.image_id,summary;';
+  $w = $plats ? 'platforms = (' . implode(',', $plats) . ')' : '';
+  $qs = function ($f) use ($q, $w) { return [
+    // el buscador de IGDB (entiende palabras sueltas y nombres alternativos)…
+    "search \"$q\"; $f" . ($w ? " where $w;" : '') . ' limit 30;',
+    // …y además los que contienen lo que se lleva escrito, aunque la última palabra esté a medias
+    "$f where (name ~ *\"$q\"* | alternative_names.name ~ *\"$q\"*)" . ($w ? " & $w" : '') . '; sort total_rating_count desc; limit 30;',
+  ]; };
+  $r = igdbGames($qs($campos));
+  if ($r === 'IGDB respondió 400') $r = igdbGames($qs($basico));      // si IGDB retira algún campo, seguimos con los de siempre
+  if (is_string($r)) return $r;
+  $nq = igdbNorm($q); $todos = []; $pos = 0;
+  foreach ($r as $lista) foreach ($lista as $g) {
+    if (empty($g['id']) || empty($g['name']) || isset($todos[$g['id']])) continue;
+    if (in_array((int)($g['game_type'] ?? 0), [1, 5, 7, 14], true)) continue;     // DLC, mods, temporadas y actualizaciones
+    $nombres = array_merge([$g['name']], array_column($g['alternative_names'] ?? [], 'name'));
+    $p = 9;
+    foreach ($nombres as $k => $nm) {
+      $x = igdbNorm($nm); $e = $k ? 0.5 : 0;
+      if ($x === $nq) $p = min($p, 0 + $e);
+      elseif (strpos($x, $nq) === 0) $p = min($p, 1 + $e);
+      elseif (strpos(" $x", " $nq") !== false) $p = min($p, 2 + $e);
+      elseif ($nq !== '' && !array_diff(explode(' ', $nq), explode(' ', $x))) $p = min($p, 3 + $e);
+    }
+    $todos[$g['id']] = ['g' => $g, 'p' => $p, 'v' => (int)($g['total_rating_count'] ?? 0) + (int)($g['hypes'] ?? 0), 'o' => $pos++];
+  }
+  $todos = array_values($todos);
+  usort($todos, function ($a, $b) { return [$a['p'], -$a['v'], $a['o']] <=> [$b['p'], -$b['v'], $b['o']]; });
+  return array_map(function ($x) use ($plats) { return igdbJuego($x['g'], $plats); }, array_slice($todos, 0, $n));
+}
+
 // Lo que ve cada uno de una porra: los votos de los demás solo cuando se cierra
 function porraCerrada($po) { return ($po['estado'] ?? '') === 'cerrada' || (!empty($po['cierre']) && strtotime($po['cierre']) <= time()); }
 function porraPuntos($po) {
@@ -1303,6 +1441,31 @@ switch ($action) {
     if (is_file(retosFile())) @copy(retosFile(), retosFile() . '.bak');
     retosTx(function (&$d) use ($b, $k) { unset($d[$k][(string)($b['id'] ?? '')]); });
     out(['ok' => true]);
+
+  // ── IGDB: buscador de juegos ──
+  case 'juegos_buscar': // GET ?q=…&plat=switch-2&n=8 → { fuente, juegos }. 412 = sin configurar (la app busca entonces en RAWG)
+    requireUser();
+    $c = igdbCfg(); if (empty($c['id'])) out(['error' => 'IGDB no está configurado'], 412);
+    $r = igdbBuscar((string)($_GET['q'] ?? ''), (string)($_GET['plat'] ?? ''), max(1, min(20, (int)($_GET['n'] ?? 8))));
+    if (is_string($r)) out(['error' => $r], 502);
+    out(['fuente' => 'IGDB', 'juegos' => $r]);
+
+  case 'igdb_estado': // GET (admin) → si hay claves puestas (sin enseñarlas)
+    $u = requireUser(); if (!isAdmin($u)) out(['error' => 'Solo para administradores'], 403);
+    $c = igdbCfg(); out(['configurado' => !empty($c['id']), 'fecha' => $c['fecha'] ?? null]);
+
+  case 'igdb_guardar': // POST (admin) {id, secreto} — se prueban antes de guardarlas · {borrar:true} = quitar
+    $u = requireUser(); if (!isAdmin($u)) out(['error' => 'Solo para administradores'], 403);
+    $b = body();
+    if (!empty($b['borrar'])) { jsonTx("$DIR/igdb.json", function (&$d) { $d = []; }); out(['ok' => true, 'configurado' => false]); }
+    $id = trim((string)($b['id'] ?? '')); $sec = trim((string)($b['secreto'] ?? ''));
+    if (!preg_match('/^[a-z0-9]{10,64}$/i', $id) || !preg_match('/^[a-z0-9]{10,64}$/i', $sec)) out(['error' => 'El Client ID y el Client Secret son dos códigos de letras y números (unos 30 caracteres cada uno)'], 400);
+    if ($id === $sec) out(['error' => 'Has puesto lo mismo en las dos casillas'], 400);
+    $t = igdbToken($id, $sec); if (is_string($t)) out(['error' => $t], 400);
+    jsonTx("$DIR/igdb.json", function (&$d) use ($id, $sec, $t, $u) { $d = ['id' => $id, 'secreto' => $sec, 'token' => $t[0], 'caduca' => $t[1], 'fecha' => date('c'), 'por' => $u]; });
+    $r = igdbBuscar('Mario Tennis Fever', 'switch-2', 3);
+    if (is_string($r)) out(['ok' => true, 'configurado' => true, 'aviso' => "Claves guardadas, pero la búsqueda de prueba ha fallado: $r"]);
+    out(['ok' => true, 'configurado' => true, 'prueba' => $r ? $r[0]['nombre'] : null]);
 
   case 'tg_estado': // GET (admin) → si el programa del PC está mandando, lo último que ha hecho y quién es quién
     $u = requireUser(); if (!isAdmin($u)) out(['error' => 'Solo para administradores'], 403);

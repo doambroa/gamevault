@@ -657,3 +657,68 @@ test('Metacritic: la nota viaja con la colección (exportar / sincronizar)', asy
   const j = otro.all('SELECT * FROM juegos')[0];
   assert.equal(j.metacritic, 93); assert.ok(j.metacriticFetched);
 });
+
+// ── Precio de salida (tienda de Nintendo / Steam) ────────────────────────────
+const { buscarPrecio, tiendaDe } = require('../src/core/precios');
+function fakeTiendas() {
+  const calls = [];
+  const N = [
+    { title: 'Mario Tennis Fever', system_names_txt: ['Nintendo Switch 2'], price_regular_f: 69.99, nsuid_txt: ['70010000000001'] },
+    { title: 'Lote Tennis', title_extras_txt: ['Tenis con ampliación'], system_names_txt: ['Nintendo Switch'], price_regular_f: 34.99, nsuid_txt: ['70010000000002', '70070000000009'] },
+    { title: 'Mario Tennis Aces', system_names_txt: ['Nintendo Switch'], price_regular_f: 59.99, nsuid_txt: ['70010000000003'] },
+  ];
+  const P = { '70010000000001': '69.99', '70010000000002': '49.99', '70010000000003': '59.99' };
+  const http = async url => {
+    calls.push(url); const u = new URL(url), j = o => ({ status: 200, text: JSON.stringify(o) });
+    if (u.hostname === 'searching.nintendo-europe.com') return j({ response: { docs: N } });
+    if (u.hostname === 'api.ec.nintendo.com') return j({ prices: [{ regular_price: { raw_value: P[u.searchParams.get('ids')] }, discount_price: { raw_value: '9.99' } }] });
+    if (u.hostname === 'store.steampowered.com') return j({ items: [{ name: 'Hades II Soundtrack', price: { currency: 'EUR', initial: 975, final: 5 } }, { name: 'Hades II', price: { currency: 'EUR', initial: 2899, final: 1739 } }] });
+    if (u.hostname === 'api.rawg.io') return j({ results: [] });
+    return { status: 404, text: '' };
+  };
+  return { http, calls };
+}
+test('Precio de salida: el oficial del juego exacto y de su consola, no el de otro, un lote o una oferta', async () => {
+  const { http } = fakeTiendas();
+  assert.deepEqual([tiendaDe('Nintendo Switch 2'), tiendaDe('Switch OLED'), tiendaDe('PC (Windows)'), tiendaDe('PlayStation 2')], ['switch2', 'switch', 'steam', null]);
+  const b = (nombre, plataforma, fechaLanzamiento) => buscarPrecio(http, { nombre, plataforma, fechaLanzamiento }, Date.parse('2026-12-30'));
+  assert.deepEqual(await b('Mario Tennis Fever', 'Switch 2'), { precio: 69.99, fuente: 'Nintendo' });
+  assert.equal(await b('Mario Tennis Fever', 'Switch'), null, 'es de otra consola');
+  assert.equal(await b('Mario Tennis', 'Switch'), null, 'nombre parecido no vale');
+  assert.equal((await b('Tenis con ampliacion', 'Switch')).precio, 49.99, 'el del juego, no el del lote');
+  assert.deepEqual(await b('Hades 2', 'PC', '2025-09-25'), { precio: 28.99, fuente: 'Steam' });
+  assert.equal(await b('Hades II', 'PC', '2015-01-01'), null, 'antiguo: el precio de hoy ya no es el de salida');
+  assert.equal(await b('Mario Tennis Fever', 'Dreamcast'), null);
+});
+test('Precio de salida: se rellena solo, no toca lo pagado ni los totales, y el puesto a mano se respeta', async () => {
+  const { http, calls } = fakeTiendas();
+  const core = mk({ http });
+  const p = await core.handle('p:create', { nombre: 'Switch 2', precio: 300 });
+  const a = await core.handle('j:create', { plataformaId: p.id, nombre: 'Mario Tennis Fever', precio: 45 });
+  const m = await core.handle('j:create', { plataformaId: p.id, nombre: 'Mario Tennis Fever', precio: 10, precioSalida: '80' });
+  for (let i = 0; i < 80 && (await core.handle('j:one', a.id)).precioSalida == null; i++) await espera(100);
+  let ja = await core.handle('j:one', a.id);
+  assert.deepEqual([ja.precio, ja.precioSalida, ja.precioSalidaFuente], [45, 69.99, 'Nintendo']);
+  let jm = await core.handle('j:one', m.id);
+  assert.deepEqual([jm.precio, jm.precioSalida, jm.precioSalidaFuente], [10, 80, null]);
+  assert.equal((await core.handle('stats')).valorJuegos, 55, 'los totales siguen siendo lo pagado');
+  // editar lo pagado no cambia el de salida; y al revés
+  ja = await core.handle('j:update', { id: a.id, precio: 50 }); assert.deepEqual([ja.precio, ja.precioSalida, ja.precioSalidaFuente], [50, 69.99, 'Nintendo']);
+  ja = await core.handle('j:update', { ...ja, precioSalida: 65, precioSalidaFuente: '' }); assert.deepEqual([ja.precio, ja.precioSalida, ja.precioSalidaFuente], [50, 65, null]);
+  // otro nombre: el puesto a mano se queda
+  ja = await core.handle('j:update', { ...ja, nombre: 'Otro' }); assert.equal(ja.precioSalida, 65);
+  // vaciado a mano: no vuelve solo
+  jm = await core.handle('j:update', { ...jm, precioSalida: '' }); assert.equal(jm.precioSalida, null); assert.ok(jm.precioSalidaFetched);
+  const n = calls.length; assert.equal((await core.handle('j:precioRellenar')).pendientes, 0); await espera(200);
+  assert.ok(calls.length - n <= 6);
+});
+test('Precio de salida: los juegos de antes se rellenan una vez; al importar una copia antigua no se pierde nada', async () => {
+  const { http } = fakeTiendas();
+  const core = mk({ http });
+  core.handle('sync:import', { plataformas: [{ id: 1, nombre: 'Switch 2' }, { id: 2, nombre: 'PlayStation 2' }], juegos: [{ id: 1, plataformaId: 1, nombre: 'Mario Tennis Fever', precio: 40, imagenes: '[]', metacriticFetched: 'x' }, { id: 2, plataformaId: 2, nombre: 'ICO', precio: 12, imagenes: '[]', metacriticFetched: 'x' }], deseos: [], accesorios: [] });
+  assert.equal((await core.handle('j:precioRellenar')).pendientes, 1, 'solo el que tiene tienda donde mirar');
+  for (let i = 0; i < 60 && (await core.handle('j:one', 1)).precioSalida == null; i++) await espera(100);
+  assert.equal((await core.handle('j:one', 1)).precioSalida, 69.99);
+  assert.deepEqual([(await core.handle('j:one', 1)).precio, (await core.handle('j:one', 2)).precio, (await core.handle('j:one', 2)).precioSalida], [40, 12, null]);
+  assert.equal(core.exportData().juegos[0].precioSalida, 69.99, 'va en la copia de la cuenta');
+});

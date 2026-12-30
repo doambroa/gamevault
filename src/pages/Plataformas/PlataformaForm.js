@@ -3,7 +3,7 @@ import { Image, Loader, Wand2 } from 'lucide-react';
 import { Btn, Modal, Input, Select, Textarea, ImgThumbs, CoverPicker } from '../../components/ui/index';
 import { getCoversForGame } from '../../utils/rawg';
 import { buscarConsolaLocal, buscarImagenWikipedia } from '../../utils/wikipedia';
-import { imagenPorNombre } from '../../data/consolas';
+import { imagenPorNombre, precioSalidaConsola } from '../../data/consolas';
 import { getConsolaSvg } from '../../utils/consolaSvg';
 import { parseImgs } from '../../utils/imgSrc';
 
@@ -65,6 +65,7 @@ export default function PlataformaForm({ open, initial, onClose, onSave }) {
       modelo: consola.modelo || v.modelo,
       tipo: consola.tipo || v.tipo,
       fechaLanzamientoEuropa: dateEU || v.fechaLanzamientoEuropa,
+      precioSalida: precioSalidaConsola({ nombre: consola.nombre, modelo: consola.modelo })?.precio ?? v.precioSalida,
       imagenes: v.imagenes.length ? v.imagenes : (svg ? [svg] : []),
     }));
     setWikiMsg('');
@@ -110,8 +111,8 @@ export default function PlataformaForm({ open, initial, onClose, onSave }) {
     try {
       const results = await getCoversForGame(f.nombre + ' console');
       if (results.length > 0) setCovers(true);
-      else setWikiMsg('Sin resultados en RAWG para esta consola.');
-    } catch { setWikiMsg('Error al conectar con RAWG.'); }
+      else setWikiMsg('Sin resultados para esta consola.');
+    } catch { setWikiMsg('Error al conectar con el buscador.'); }
     setSearching(false);
   };
 
@@ -175,8 +176,8 @@ export default function PlataformaForm({ open, initial, onClose, onSave }) {
           </div>
           <p className="field-label">Precios (€)</p>
           <div className="grid-4">
-            <Input label="Pagado"    type="number" step="0.01" value={f.precio}        onChange={s('precio')}/>
-            <Input label="Salida EU" type="number" step="0.01" value={f.precioSalida}  onChange={s('precioSalida')}/>
+            <Input label="Pagué"    type="number" step="0.01" value={f.precio}        onChange={s('precio')}/>
+            <Input label="De salida" type="number" step="0.01" value={f.precioSalida}  onChange={s('precioSalida')}/>
             <Input label="América"   type="number" step="0.01" value={f.precioAmerica} onChange={s('precioAmerica')}/>
             <Input label="Asia"      type="number" step="0.01" value={f.precioAsia}    onChange={s('precioAsia')}/>
           </div>
@@ -207,7 +208,7 @@ export default function PlataformaForm({ open, initial, onClose, onSave }) {
               </button>
               <button className="rawg-btn" onClick={searchCovers} disabled={searching}>
                 {searching ? <Loader size={14} className="spin"/> : <Image size={14}/>}
-                Buscar en RAWG
+                Buscar imágenes
               </button>
             </div>
           </div>

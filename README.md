@@ -38,6 +38,15 @@ Las bases de datos de versiones anteriores se actualizan solas al abrir la 1.8 (
 
 - También reconoce el mismo tema con **otro vídeo y el título en otro orden** («Outset Island - … Wind Waker OST» = «… Wind Waker HD OST 'Outset Island'»): compara las palabras del título sin contar las que no dicen nada (OST, HD, Music, Official, the, of…) ni el número de pista del principio. «VII» = «7» y «The Legend of Zelda» = «Zelda».
 
+## Novedades de la 2.8.0
+
+- **Buscador de juegos con IGDB** (nombres, carátulas, fechas, desarrolladora, género y resumen), mucho más al día que RAWG y con la Switch 2 como consola propia. Se activa en **Ajustes → Buscador de juegos: IGDB** (solo administradores) con el ID de cliente y el secreto de una aplicación de [dev.twitch.tv](https://dev.twitch.tv/console/apps). Las claves se guardan solo en el servidor (`data/igdb.json`): no viajan a las apps ni van en la copia semanal. RAWG queda de reserva (IGDB sin configurar o sin conexión, o sin cuenta) y para la nota de Metacritic.
+- **Miniatura de cada consola** en la lista de plataformas al dar de alta un juego o un deseo. También se maneja con el teclado (escribir «swi» salta a Switch).
+- **Precio de salida en euros**, aparte de lo que pagaste, que no cambia (los totales siguen sumando lo pagado).
+  - Juegos de Switch y Switch 2: precio oficial sin ofertas de la tienda digital de Nintendo en España. PC: el de Steam si salió hace menos de tres años. Se busca solo, también para los juegos que ya estaban, y se puede escribir a mano.
+  - Resto: «≈ 60 €», lo que solía costar una novedad en esa consola. Es orientativo: no se guarda ni suma.
+  - Consolas: lo que costaban en España al salir, con las pesetas de las anteriores al euro. Corregida la Switch 2 (469,99 €, no 499,99 €).
+
 ## Novedades de la 2.7.2
 
 - **Retos → Playlist: «¿Ya se ha usado tu tema?»** Lo primero del reto en marcha: todos los temas de todos los retos, por orden alfabético, con el reto, el día, la fecha y quién lo puso. Sale plegado, pero **Ctrl+F lo encuentra** y lo despliega solo (`hidden="until-found"`); también tiene su propio buscador (sin fijarse en acentos), que es el que abre Ctrl+F en la app de escritorio y en navegadores sin esa función. No enseña borradores ni lo que alguien haya puesto para mañana. Al terminar el reto, desaparece.

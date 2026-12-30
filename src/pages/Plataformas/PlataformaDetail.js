@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { PrecioSalida, PreciosConsola } from '../../components/PrecioSalida';
 import { imgSrc, parseImgs, thumb } from '../../utils/imgSrc';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Edit2, Trash2, Plus, Gamepad2, Copy } from 'lucide-react';
@@ -119,6 +120,7 @@ export default function PlataformaDetail() {
             <span>Unidades en tu colección:</span>
             <strong style={{fontFamily:'var(--font-m)',color:(plat.unidades||1)>1?'var(--cyan)':'var(--text-0)'}}>{plat.unidades || 1}</strong>
           </p>
+          <PreciosConsola plat={plat}/>
           {plat.unidadesVendidas &&
             <p style={{color:'var(--text-3)',fontSize:12,marginTop:4,fontFamily:'var(--font-m)'}}>
               {plat.unidadesVendidas} unidades vendidas en el mundo
@@ -173,7 +175,8 @@ export default function PlataformaDetail() {
               <SortTh label="Estado"         field="estado"           {...thP}/>
               <SortTh label="Región"         field="region"           {...thP}/>
               <SortTh label="Lanzamiento"    field="fechaLanzamiento" {...thP}/>
-              <SortTh label="Precio"         field="precio"           {...thP}/>
+              <SortTh label="Pagado"         field="precio"           {...thP}/>
+              <SortTh label="De salida"      field="precioSalida"     {...thP}/>
               <DuracionTh sortKey={sortKey} sortDir={sortDir} setSort={setSort}/>
               <SortTh label="Comentarios"    field="comentarios"      {...thP}/>
               <th></th>
@@ -215,6 +218,7 @@ export default function PlataformaDetail() {
                       {j.fechaLanzamiento||'—'}
                     </td>
                     <td className="td-gold">{j.precio?`${Number(j.precio).toFixed(2)} €`:'—'}</td>
+                    <td className="td-salida"><PrecioSalida juego={j} plataforma={plat.nombre}/></td>
                     <td style={{fontFamily:'var(--font-m)',fontSize:11,whiteSpace:'nowrap'}}><DuracionCell juego={j} sortKey={sortKey}/></td>
                     <td style={{maxWidth:140}}>
                       {comentarioCorto

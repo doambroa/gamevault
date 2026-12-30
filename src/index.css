@@ -687,3 +687,27 @@ a{color:inherit;text-decoration:none}
 .mc-lg{min-width:44px;height:38px;font-size:19px;border-radius:8px}
 .gcard-mc{position:absolute;right:8px;bottom:8px;box-shadow:0 2px 8px rgba(0,0,0,.45)}
 .gcard:has(.gcard-loan) .gcard-mc{bottom:34px}
+
+/* ── Precio de salida y buscador IGDB ── */
+.td-salida{font-family:var(--font-m);font-size:12px;white-space:nowrap;color:var(--text-1,var(--text-0))}
+.ps-aprox{color:var(--text-3)}
+.pc-precios{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:8px;font-size:13px;color:var(--text-2)}
+.pc-precios b{font-family:var(--font-m);color:var(--text-0)}
+.pc-precios .pc-pagado{color:var(--gold)}
+.plat-precios{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12px;color:var(--text-2);margin:6px 0 2px}
+.sug-img.vertical{width:40px;height:54px}
+.sug-fuente{padding:6px 14px;font-size:11px;color:var(--text-3);border-top:1px solid var(--border)}
+.igdb-admin{border-bottom:1px solid var(--border);padding-bottom:18px;margin-bottom:18px;font-size:13px;color:var(--text-2);line-height:1.5}
+.igdb-admin h3{font-size:14px;color:var(--text-0);margin-bottom:8px}
+.igdb-admin a{color:var(--cyan)}
+.igdb-admin form{display:flex;flex-direction:column;gap:6px}
+.igdb-admin form p{margin-bottom:6px}
+.igdb-fila{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:8px}
+.igdb-ok{color:var(--green,#4ade80);display:inline-flex;align-items:center;gap:6px}
+.igdb-mal{color:var(--accent)}
+.igdb-admin>p[role=status]{margin-top:10px}
+.jf-precio-nota{font-size:11px;color:var(--text-3);margin-top:4px}
+.gcard-fondo{position:absolute;inset:-14px;background-size:cover;background-position:center;filter:blur(14px) brightness(.55)}
+.gcard-img>img.vertical{position:relative;object-fit:contain}
+.gcard-precios{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:6px;font-size:11.5px;color:var(--text-2)}
+.gcard-pagado{color:var(--gold)}

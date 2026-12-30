@@ -3,6 +3,7 @@
 const { chromium } = require('playwright');
 const { spawn } = require('child_process');
 const fs = require('fs'), path = require('path');
+const elegirPlat = require('./elegirPlat');
 const fakeHttp = require(path.join(__dirname, '../../') + 'tests/fakeHttp.js');
 const OUT = path.join(__dirname, 'shots-iphone'); fs.mkdirSync(OUT, { recursive: true });
 const results = [], errors = [], proxied = []; let step = 0; const CUR = {};
@@ -74,7 +75,7 @@ async function check(name, fn) { step++; try { await fn(); results.push(`✔ ${s
     await page.locator('.nav-item', { hasText: 'Juegos' }).click();
     await page.getByRole('button', { name: /Nuevo juego/ }).click();
     const modal = page.locator('.modal-box');
-    await modal.locator('select').first().selectOption({ label: 'PlayStation 2' });
+    await elegirPlat(modal, 'PlayStation 2');
     await modal.getByPlaceholder('Escribe el nombre del juego…').fill('Grand Theft Auto: San Andreas');
     await modal.getByRole('button', { name: /Crear juego/ }).click();
     await page.locator('td.td-name', { hasText: 'San Andreas' }).click();
@@ -88,7 +89,7 @@ async function check(name, fn) { step++; try { await fn(); results.push(`✔ ${s
   await check('Gráfica táctil (Mario Kart 8 Deluxe)', async () => {
     await page.getByRole('button', { name: /Nuevo juego/ }).click();
     const modal = page.locator('.modal-box');
-    await modal.locator('select').first().selectOption({ label: 'Switch' });
+    await elegirPlat(modal, 'Switch');
     await modal.getByPlaceholder('Escribe el nombre del juego…').fill('Mario Kart 8 Deluxe');
     await modal.getByRole('button', { name: /Crear juego/ }).click();
     await page.locator('td.td-name', { hasText: 'Mario Kart' }).click();

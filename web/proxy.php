@@ -11,7 +11,8 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 
-$PERMITIDOS = ['howlongtobeat.com', 'www.vgchartz.com', 'es.wikipedia.org', 'api.rawg.io'];
+$PERMITIDOS = ['howlongtobeat.com', 'www.vgchartz.com', 'es.wikipedia.org', 'api.rawg.io',
+  'searching.nintendo-europe.com', 'api.ec.nintendo.com', 'store.steampowered.com']; // estos tres, para el precio oficial de los juegos
 $extra = getenv('GV_PROXY_TEST_HOST');            // sólo para pruebas automáticas
 if ($extra) $PERMITIDOS[] = $extra;
 

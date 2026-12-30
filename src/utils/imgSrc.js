@@ -56,6 +56,10 @@ export function firstImg(raw, w = 800) {
  */
 export function thumb(p, w = 640) {
   const s = imgSrc(p);
+  if (s && s.startsWith('https://images.igdb.com/igdb/image/upload/')) {      // IGDB: carátulas (verticales) y capturas (apaisadas)
+    const t = /\/t_cover_/.test(s) ? (w <= 264 ? 't_cover_big' : w <= 640 ? 't_cover_big_2x' : 't_1080p') : (w <= 420 ? 't_screenshot_med' : w <= 890 ? 't_screenshot_big' : 't_1080p');
+    return s.replace(/\/upload\/t_[a-z0-9_]+\//, `/upload/${t}/`);
+  }
   if (!s || !s.startsWith('https://media.rawg.io/media/') || /\/media\/(resize|crop)\//.test(s)) return s;
   // RAWG solo sirve estos anchos (otros dan 404): se usa el primero que llegue al pedido
   const ancho = [200, 420, 640, 1280].find(x => x >= w) || 1280;

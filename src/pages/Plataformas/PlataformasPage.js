@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { precioSalidaConsola, eur } from '../../data/consolas';
 import { imgSrc } from '../../utils/imgSrc';
 import { Plus, Monitor, Edit2, Trash2, ChevronRight, Gamepad2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -86,9 +87,14 @@ export default function PlataformasPage() {
                     {(p.unidades || 1) > 1 && <span className="plat-uds">×{p.unidades} consolas</span>}
                     {p.numAccesorios > 0 && <span style={{ color:'var(--text-3)' }}> · {p.numAccesorios} accesorio{p.numAccesorios === 1 ? '' : 's'}</span>}
                   </p>
+                  {(precioSalidaConsola(p) || p.precio > 0) && (
+                    <p className="plat-precios">
+                      {precioSalidaConsola(p) && <span>Salió a {eur(precioSalidaConsola(p).precio)}</span>}
+                      {p.precio > 0 && <span className="gcard-pagado">Pagado {eur(p.precio)}</span>}
+                    </p>
+                  )}
                   <div className="plat-footer">
                     <Badge color={TC[p.tipo]||'default'}>{p.tipo||'—'}</Badge>
-                    {p.precio && <span style={{ fontSize:12, color:'var(--gold)', fontFamily:'var(--font-m)' }}>{Number(p.precio).toFixed(2)} €</span>}
                   </div>
                   <ChevronRight size={15} className="plat-arrow"/>
                 </div>

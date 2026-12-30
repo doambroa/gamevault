@@ -2,7 +2,9 @@ import { OPCIONES as TEXT_OPCIONES, getPref as getTextPref, setTextSize, getZoom
 import React, { useEffect, useState } from 'react';
 import { imgSrc } from '../../utils/imgSrc';
 import { X, Search, Loader, Check, ExternalLink } from 'lucide-react';
-import { getCoversForGame, saveKey, getKey } from '../../utils/rawg';
+import { saveKey, getKey } from '../../utils/rawg';
+import { getCoversForGame } from '../../utils/buscador';
+import IgdbAdmin from './IgdbAdmin';
 
 // ── Button ────────────────────────────────────────────────────────────────────
 export function Btn({ children, variant='primary', size='md', ...props }) {
@@ -237,8 +239,9 @@ export default function SettingsModal({ open, onClose, onWipe }) {
   };
   return (
     <Modal open={open} onClose={onClose} title="⚙️ Ajustes" width={480}>
+      <IgdbAdmin/>
       <p style={{fontSize:13,color:'var(--text-2)',marginBottom:8}}>
-        RAWG API key — para buscar carátulas y autorellenar datos de juegos.
+        RAWG API key — se usa cuando IGDB no está disponible, y para las notas de Metacritic.
       </p>
       <a href="https://rawg.io/apidocs" target="_blank" rel="noreferrer"
         style={{fontSize:12,color:'var(--cyan)',display:'inline-flex',alignItems:'center',gap:4,marginBottom:14}}>

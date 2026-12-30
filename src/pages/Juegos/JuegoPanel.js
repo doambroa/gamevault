@@ -1,4 +1,5 @@
 import HistorialPrestamos from '../../components/HistorialPrestamos';
+import { precioSalidaJuego, eur } from '../../data/consolas';
 import React, { useState, useEffect, useRef } from 'react';
 import { imgSrc, parseImgs, thumb } from '../../utils/imgSrc';
 import { X, Edit2, Trash2, Monitor, Calendar, Euro, Users, Globe, Tag, Info, ChevronLeft, ChevronRight, BookOpen, RefreshCw, Copy } from 'lucide-react';
@@ -180,10 +181,20 @@ export default function JuegoPanel({ juego, plataforma, open, onClose, onEdit, o
               </span>
             </Row>
 
-            <Row icon={Euro} label="Precio">
+            <Row icon={Euro} label="Pagado">
               <span style={{ color: 'var(--gold)', fontFamily: 'var(--font-m)', fontSize: 13 }}>
                 {juego.precio ? `${Number(juego.precio).toFixed(2)} €` : '—'}
               </span>
+            </Row>
+
+            <Row icon={Tag} label="Precio de salida">
+              {(() => {
+                const p = precioSalidaJuego(juego, plataforma?.nombre);
+                if (!p) return <span style={{ color: 'var(--text-3)' }}>—</span>;
+                return p.aprox
+                  ? <span className="ps-aprox" style={{ fontSize: 12 }}>≈ {p.precio} € <small>(lo habitual en {plataforma?.nombre || 'esa consola'})</small></span>
+                  : <span style={{ fontFamily: 'var(--font-m)', fontSize: 13 }}>{eur(p.precio)}{p.fuente && <small style={{ color: 'var(--text-3)' }}> · {p.fuente}</small>}</span>;
+              })()}
             </Row>
 
             <Row icon={Tag} label="Género">

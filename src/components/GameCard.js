@@ -4,11 +4,14 @@ import { firstImg } from '../utils/imgSrc';
 import { fmtHours } from '../utils/hltb';
 import { ESTADO_CF } from '../community/creditos';
 import Metacritic from './Metacritic';
+import { PrecioSalida } from './PrecioSalida';
+import { precioSalidaJuego, eur } from '../data/consolas';
 
 /* Tarjeta de juego con la carátula bien grande. La usan «Juegos», el detalle de consola
  * y las colecciones de otras personas (ahí sin acciones). */
 export default function GameCard({ juego, showPlat = false, credito = null, active = false, onClick, actions = null, metric = null }) {
   const src = firstImg(juego.imagenes, 640);
+  const vertical = /\/t_cover_|igdb.*\/co\w+\.jpg$/.test(src || '');      // carátula de IGDB: entera, sobre ella misma difuminada
   const [roto, setRoto] = useState(false);
   const anio = (juego.fechaLanzamiento || '').slice(0, 4);
   const horas = metric && juego[metric] > 0 ? juego[metric] : juego.hltbMain;
@@ -17,7 +20,8 @@ export default function GameCard({ juego, showPlat = false, credito = null, acti
       onKeyDown={e => { if (e.key === 'Enter') onClick?.(); }}>
       <div className="gcard-img">
         {src && !roto
-          ? <img src={src} alt="" loading="lazy" onError={() => setRoto(true)}/>
+          ? <>{vertical && <span className="gcard-fondo" style={{ backgroundImage: `url("${src}")` }}/>}
+              <img src={src} alt="" loading="lazy" className={vertical ? 'vertical' : undefined} onError={() => setRoto(true)}/></>
           : <div className="gcard-noimg"><Gamepad2 size={34}/><span>{juego.nombre}</span></div>}
         <div className="gcard-tags">
           {credito?.e === 'terminado' && <span className="gcard-tag gcard-tag-done" title={`Terminado${credito.y ? ' en ' + credito.y : ''} (Créditos Finales)`}><Check size={11}/> Terminado</span>}
@@ -38,6 +42,12 @@ export default function GameCard({ juego, showPlat = false, credito = null, acti
           {horas > 0 && <span className="gcard-h"><Clock size={10}/> {fmtHours(horas)}</span>}
           {juego.valoracion ? <span className="gcard-nota"><Star size={10}/> {juego.valoracion}</span> : null}
         </div>
+        {(precioSalidaJuego(juego) || (actions && juego.precio > 0)) && (
+          <div className="gcard-precios">
+            {precioSalidaJuego(juego) && <span>Salida <PrecioSalida juego={juego}/></span>}
+            {actions && juego.precio > 0 && <span className="gcard-pagado">Pagado {eur(juego.precio)}</span>}
+          </div>
+        )}
       </div>
     </div>
   );

@@ -61,7 +61,7 @@ const server = () => JSON.parse(fs.readFileSync(path.join(SRV, 'gamevault/data/c
     await page.getByRole('button', { name: 'Juegos', exact: true }).click();
     await page.getByRole('button', { name: /Nuevo juego/ }).click();
     const m = page.locator('.modal-box');
-    await m.locator('select').first().selectOption({ index: 1 });
+    await m.locator('.ps-btn').click(); await m.locator('.ps-op').nth(1).click();
     await m.getByPlaceholder('Escribe el nombre del juego…').fill('Juego para borrar');
     const f = m.locator('.jf-formato');
     assert(await f.getByRole('radio', { name: 'Físico' }).getAttribute('aria-checked') === 'true', 'por defecto físico');

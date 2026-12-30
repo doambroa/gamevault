@@ -10,7 +10,9 @@ import JuegoPanel from './JuegoPanel';
 import ImportModal from '../Ajustes/ImportModal';
 import './JuegoPanel.css';
 import { useSort, SortTh } from '../../utils/useSort';
-import { searchGames } from '../../utils/rawg';
+import { searchGames } from '../../utils/buscador';
+import { claveConsola } from '../../data/consolas';
+import { PrecioSalida } from '../../components/PrecioSalida';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { DuracionTh, DuracionCell } from '../../components/Duracion';
 import Metacritic from '../../components/Metacritic';
@@ -20,7 +22,7 @@ const VISTA_KEY = 'gv_juegos_vista';
 const MODO_KEY = 'gv_juegos_modo';
 const loadModo = () => { try { return localStorage.getItem(MODO_KEY) === 'lista' ? 'lista' : 'cuadricula'; } catch { return 'cuadricula'; } };
 const ORDENES = [
-  ['nombre', 'Nombre'], ['fechaLanzamiento', 'Lanzamiento'], ['fechaAdquisicion', 'Adquisición'], ['precio', 'Precio'],
+  ['nombre', 'Nombre'], ['fechaLanzamiento', 'Lanzamiento'], ['fechaAdquisicion', 'Adquisición'], ['precio', 'Precio pagado'], ['precioSalida', 'Precio de salida'],
   ['valoracion', 'Mi nota'], ['metacritic', 'Nota Metacritic'], ['hltbMain', 'Duración (historia)'], ['hltbComplete', 'Duración (100%)'],
 ];
 // Filtro por nota de Metacritic
@@ -153,7 +155,9 @@ export default function JuegosPage() {
       if (!importRef.current) break;
       setImportProgress({ done, total: needs.length, current: j.nombre });
       try {
-        const results = await searchGames(j.nombre, 1);
+        const plat = plats.find(p => p.id === j.plataformaId);
+        let results = await searchGames(j.nombre, 1, plat ? claveConsola(plat.nombre) : null);
+        if (!results.length && plat) results = await searchGames(j.nombre, 1);
         if (results[0]?.background_image) {
           await api.juegos.updateCovers({ id: j.id, imagenes: [results[0].background_image] });
         }
@@ -401,7 +405,8 @@ export default function JuegosPage() {
                   <SortTh label="Región"         field="region"           {...thP}/>
                   <SortTh label="Lanzamiento"    field="fechaLanzamiento" {...thP}/>
                   <SortTh label="Adquisición"    field="fechaAdquisicion" {...thP}/>
-                  <SortTh label="Precio"         field="precio"           {...thP}/>
+                  <SortTh label="Pagado"         field="precio"           {...thP}/>
+                  <SortTh label="De salida"      field="precioSalida"     {...thP}/>
                   <SortTh label="Nota"           field="valoracion"       {...thP}/>
                   <SortTh label="Metacritic"     field="metacritic"       {...thP}/>
                   <DuracionTh sortKey={sortKey} sortDir={sortDir} setSort={setSort}/>
@@ -457,6 +462,7 @@ export default function JuegosPage() {
                         </td>
                         <td className="td-mono">{j.fechaAdquisicion||'—'}</td>
                         <td className="td-gold">{j.precio?`${Number(j.precio).toFixed(2)} €`:'—'}</td>
+                        <td className="td-salida"><PrecioSalida juego={j}/></td>
                         {/* Valoración */}
                         <td style={{fontFamily:'var(--font-m)',fontSize:12,whiteSpace:'nowrap'}}>
                           {j.valoracion

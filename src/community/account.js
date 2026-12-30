@@ -483,6 +483,11 @@ function avisarSistema(avisos) {
   }
 }
 
+// ── IGDB: buscador de juegos a través del servidor (las claves las pone el administrador y no salen de allí) ──
+export const igdbBuscar = (q, plat, n) => call('juegos_buscar', { params: { q, plat: plat || '', n } });
+export const igdbEstado = () => call('igdb_estado');
+export const igdbGuardar = body => call('igdb_guardar', { method: 'POST', body });
+
 // ── Copias de seguridad del servidor (administradores) ──
 export const fetchBackups = () => call('backups');
 export const backupNow = () => call('backup_now', { method: 'POST', body: {} });

@@ -15,6 +15,7 @@ const { englishTitlesFromWikipedia } = require('./titulos');
 let RAWG_DEFAULT_KEY = '';   // viene de .env.local al compilar (scripts/gen-keys.js)
 try { RAWG_DEFAULT_KEY = require('./keys').RAWG_KEY || ''; } catch {}
 const { elegirMetacritic } = require('./metacritic');
+const { buscarPrecio, tiendaDe } = require('./precios');
 
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS plataformas (
@@ -70,6 +71,9 @@ const MIGRATIONS = {
     ['metacritic', 'INTEGER'],        // nota de Metacritic (0–100), vía RAWG
     ['metacriticFetched', 'TEXT'],    // cuándo se buscó (aunque no se encontrara): no se vuelve a buscar
     ['metacriticNombre', 'TEXT'],     // a qué juego de RAWG corresponde la nota
+    ['precioSalida', 'REAL'],         // precio de lanzamiento (€). «precio» sigue siendo lo que se pagó
+    ['precioSalidaFuente', 'TEXT'],   // 'Nintendo' | 'Steam' = encontrado solo; vacío = puesto a mano
+    ['precioSalidaFetched', 'TEXT'],  // cuándo se buscó (aunque no se encontrara): no se vuelve a buscar
   ],
   deseos: [],
   accesorios: [],
@@ -80,7 +84,7 @@ const PLAT_FIELDS = ['nombre', 'marca', 'modelo', 'tipo', 'fechaAdquisicion', 'f
   'unidadesVendidas', 'comentarios', 'imagenes', 'unidades'];
 const JUEGO_FIELDS = ['plataformaId', 'nombre', 'precio', 'genero', 'numeroDeJugadores', 'modoDeJuego',
   'desarrolladora', 'fechaAdquisicion', 'fechaLanzamiento', 'region', 'idiomas', 'estado', 'comentarios',
-  'imagenes', 'valoracion', 'prestadoA', 'fechaPrestamo', 'unidades', 'tituloOriginal', 'prestadoUsuario', 'metacritic'];
+  'imagenes', 'valoracion', 'prestadoA', 'fechaPrestamo', 'unidades', 'tituloOriginal', 'prestadoUsuario', 'metacritic', 'precioSalida'];
 const ACC_FIELDS = ['plataformaId', 'nombre', 'tipo', 'unidades', 'precio', 'estado', 'fechaAdquisicion',
   'comentarios', 'imagenes'];
 const DESEO_FIELDS = ['nombre', 'plataforma', 'genero', 'desarrolladora', 'fechaLanzamiento', 'precioEstimado',
@@ -237,6 +241,26 @@ function createCore({ SQL, bytes, persist = () => {}, http = null, onChange = ()
     run(`UPDATE juegos SET metacritic=?,metacriticNombre=?,metacriticFetched=datetime('now') WHERE id=?`, [r && r.score != null ? r.score : null, r ? r.nombre : null, id]);
   }
 
+  // Precio de salida (tienda de Nintendo / Steam). Con plataforma en el objeto, o la de su consola
+  const platDe = j => j.plataforma || (one('SELECT nombre FROM plataformas WHERE id=?', [Number(j.plataformaId)]) || {}).nombre || '';
+  async function fetchPrecioFor(juego) {
+    if (!http) throw new Error('Sin conexión a internet en esta plataforma');
+    return buscarPrecio(http, { ...juego, plataforma: platDe(juego) });
+  }
+  function savePrecio(id, p) {
+    run(`UPDATE juegos SET precioSalida=?,precioSalidaFuente=?,precioSalidaFetched=datetime('now') WHERE id=?`, [p ? p.precio : null, p ? p.fuente : null, id]);
+  }
+  // Busca y guarda el de un juego que no lo tenga (y sigue sin tenerlo al volver la respuesta: pudo ponerse a mano mientras)
+  async function autoPrecio(id) {
+    const j = one('SELECT * FROM juegos WHERE id=?', [id]);
+    if (!j || j.precioSalidaFetched != null || j.precioSalida != null) return;
+    if (!tiendaDe(platDe(j))) return;
+    const p = await fetchPrecioFor(j);
+    const k = one('SELECT nombre,plataformaId,precioSalida,precioSalidaFetched FROM juegos WHERE id=?', [id]);
+    if (!k || k.precioSalida != null || k.precioSalidaFetched != null || k.nombre !== j.nombre || k.plataformaId !== j.plataformaId) return;
+    savePrecio(id, p); onChange({ type: 'juego', id }); dirty();
+  }
+
   async function rawgNames(nombre) {
     if (!http) return [];
     try {
@@ -322,11 +346,12 @@ function createCore({ SQL, bytes, persist = () => {}, http = null, onChange = ()
     }
     working = false;
   }
-  function scheduleEnrich(id, { hltb: doH = true, ventas: doV = true, meta: doM = true } = {}) {
+  function scheduleEnrich(id, { hltb: doH = true, ventas: doV = true, meta: doM = true, precio: doP = true } = {}) {
     if (!http) return;
     enqueue(async () => {
       const j = one('SELECT * FROM juegos WHERE id=?', [id]);
       if (!j) return;
+      if (doP) { try { await autoPrecio(id); } catch (e) { log('[Precio] auto:', e.message); } }
       if (doM && j.metacriticFetched == null) { try { saveMetacritic(id, await fetchMetacriticFor(j)); onChange({ type: 'juego', id }); dirty(); } catch (e) { log('[Metacritic] auto:', e.message); } }
       if (doH) { try { saveHltb(id, await fetchHltbFor(j)); onChange({ type: 'juego', id }); dirty(); } catch (e) { log('[HLTB] auto:', e.message); } }
       if (doV) { try { saveVentas(id, await fetchVentasFor(j)); onChange({ type: 'juego', id }); dirty(); } catch (e) { log('[Ventas] auto:', e.message); } }
@@ -347,6 +372,22 @@ function createCore({ SQL, bytes, persist = () => {}, http = null, onChange = ()
         if (j && j.metacriticFetched == null) { saveMetacritic(id, await fetchMetacriticFor(j)); onChange({ type: 'juego', id }); dirty(); }
       } catch (e) { log('[Metacritic] relleno:', e.message); }
       finally { if (k === ids.length - 1) rellenando = false; }
+    }));
+    return ids.length;
+  }
+
+  // Lo mismo con el precio de salida de los juegos dados de alta con una versión anterior (solo consolas con tienda donde mirarlo)
+  let rellenandoPrecios = false;
+  function rellenarPrecios() {
+    if (!http || rellenandoPrecios) return 0;
+    const ids = all('SELECT j.id,p.nombre plat FROM juegos j JOIN plataformas p ON p.id=j.plataformaId WHERE j.precioSalidaFetched IS NULL AND j.precioSalida IS NULL ORDER BY j.id')
+      .filter(r => tiendaDe(r.plat)).map(r => r.id);
+    if (!ids.length) return 0;
+    rellenandoPrecios = true;
+    log(`[Precio] buscando el precio de salida de ${ids.length} juegos`);
+    ids.forEach((id, k) => enqueue(async () => {
+      try { await autoPrecio(id); } catch (e) { log('[Precio] relleno:', e.message); }
+      finally { if (k === ids.length - 1) rellenandoPrecios = false; }
     }));
     return ids.length;
   }
@@ -409,6 +450,7 @@ function createCore({ SQL, bytes, persist = () => {}, http = null, onChange = ()
       if (!d.plataformaId || !one('SELECT id FROM plataformas WHERE id=?', [Number(d.plataformaId)])) throw new Error('Plataforma no válida');
       const id = insertRow('juegos', JUEGO_FIELDS, d);
       if (d.metacritic != null && d.metacritic !== '') run(`UPDATE juegos SET metacriticFetched=datetime('now'),metacriticNombre=? WHERE id=?`, [d.metacriticNombre || null, id]);   // ya vino de RAWG al elegirlo
+      if (clean('precioSalida', d.precioSalida) != null) run(`UPDATE juegos SET precioSalidaFuente=?,precioSalidaFetched=datetime('now') WHERE id=?`, [d.precioSalidaFuente || null, id]);
       if (d.autoEnrich !== false) scheduleEnrich(id);
       return one('SELECT * FROM juegos WHERE id=?', [id]);
     },
@@ -419,6 +461,13 @@ function createCore({ SQL, bytes, persist = () => {}, http = null, onChange = ()
       d = { ...before, ...d };                                   // lo que no llega del formulario se conserva
       updateRow('juegos', JUEGO_FIELDS, d);
       if (clean('metacritic', d.metacritic) !== (before.metacritic ?? null)) run(`UPDATE juegos SET metacriticFetched=datetime('now'),metacriticNombre=NULL WHERE id=?`, [d.id]);   // puesta a mano: no se vuelve a buscar
+      // Precio de salida: puesto a mano (o elegido en el formulario) manda; si era de la tienda y el juego o la consola cambian, se busca otra vez
+      const mismoPrecio = clean('precioSalida', d.precioSalida) === (before.precioSalida ?? null);
+      if (!mismoPrecio) run(`UPDATE juegos SET precioSalidaFuente=?,precioSalidaFetched=datetime('now') WHERE id=?`, [clean('precioSalida', d.precioSalida) == null ? null : d.precioSalidaFuente || null, d.id]);
+      else if ((before.precioSalidaFuente || before.precioSalida == null) && (clean('nombre', d.nombre) !== before.nombre || Number(d.plataformaId) !== before.plataformaId)) {
+        run('UPDATE juegos SET precioSalida=NULL,precioSalidaFuente=NULL,precioSalidaFetched=NULL WHERE id=?', [d.id]);
+        scheduleEnrich(d.id, { hltb: false, ventas: false, meta: false });
+      }
       // Si cambia el nombre o el título original, los datos de duración/ventas ya no valen
       if (before && (clean('nombre', d.nombre) !== before.nombre || clean('tituloOriginal', d.tituloOriginal) !== (before.tituloOriginal ?? null))) {
         run('UPDATE juegos SET hltbMain=NULL,hltbExtra=NULL,hltbComplete=NULL,hltbName=NULL,hltbFetched=NULL,ventasTotal=NULL,ventasJson=NULL,ventasFetched=NULL,tituloIngles=NULL WHERE id=?', [d.id]);
@@ -478,6 +527,13 @@ function createCore({ SQL, bytes, persist = () => {}, http = null, onChange = ()
         return { ok: true, metacritic: r.score, nombre: r.nombre };
       } catch (e) { return { ok: false, error: netMsg('RAWG', e) }; }
     },
+    // Precio de salida de un juego del formulario (aún sin guardar): { nombre, plataforma | plataformaId, fechaLanzamiento }
+    'j:precioBuscar': async (d = {}) => {
+      if (!tiendaDe(platDe(d))) return { ok: false, sinTienda: true };
+      try { const p = await fetchPrecioFor(d); return p ? { ok: true, ...p } : { ok: false, notFound: true }; }
+      catch (e) { return { ok: false, error: netMsg('la tienda', e) }; }
+    },
+    'j:precioRellenar': () => ({ ok: true, pendientes: rellenarPrecios() }),
     'j:metacriticRellenar': () => ({ ok: true, pendientes: rellenarMetacritic() }),
     'j:ventasFetch': async ({ id, nombre } = {}) => {
       const j = one('SELECT * FROM juegos WHERE id=?', [Number(id)]) || { id, nombre };
@@ -601,7 +657,7 @@ function createCore({ SQL, bytes, persist = () => {}, http = null, onChange = ()
 
   // al arrancar, y tras bajar la colección de la cuenta, se buscan las notas que falten (sin prisa)
   let tRell = null;
-  function despuesRellenar(ms) { if (!http) return; clearTimeout(tRell); tRell = setTimeout(() => { try { rellenarMetacritic(); } catch (e) { log('[Metacritic]', e.message); } }, ms); if (tRell && tRell.unref) tRell.unref(); }
+  function despuesRellenar(ms) { if (!http) return; clearTimeout(tRell); tRell = setTimeout(() => { try { rellenarMetacritic(); } catch (e) { log('[Metacritic]', e.message); } try { rellenarPrecios(); } catch (e) { log('[Precio]', e.message); } }, ms); if (tRell && tRell.unref) tRell.unref(); }
   despuesRellenar(20000);
   return { db, isNew, all, one, run, handle, handlers, importColeccion, exportData, scheduleEnrich, rellenarMetacritic, _queue: queue };
 }

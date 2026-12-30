@@ -2,7 +2,8 @@ import React, { useState, useRef, useCallback } from 'react';
 import { Upload, AlertTriangle, Check, Loader, RefreshCw, Image } from 'lucide-react';
 import { Modal, Btn } from '../../components/ui/index';
 import { parseImportFile } from '../../utils/importParser';
-import { searchGames } from '../../utils/rawg';
+import { searchGames } from '../../utils/buscador';
+import { claveConsola, consolaPorClave } from '../../data/consolas';
 import { excelToCsv, docxToText } from '../../utils/fileReaders';
 import { findPlatform } from '../../utils/platformMatch';
 
@@ -17,7 +18,7 @@ export default function ImportModal({ open, onClose, onDone, plataformas = [] })
   const [progress,     setProgress]    = useState(null);
   const [results,      setResults]     = useState(null);
   const [error,        setError]       = useState('');
-  const [fetchCovers,  setFetchCovers] = useState(true); // buscar carátulas en RAWG
+  const [fetchCovers,  setFetchCovers] = useState(true); // buscar carátulas
   // Para asignar plataforma a juegos sin plataforma
   const [platAssign, setPlatAssign] = useState({}); // { nombre: plataformaId }
   // Plataforma para los juegos que vienen sin ella (p.ej. una lista TXT/Word)
@@ -132,18 +133,20 @@ export default function ImportModal({ open, onClose, onDone, plataformas = [] })
           }
         }
 
-        // Buscar carátula en RAWG (antes de crear, para incluirla en el insert)
+        // Buscar carátula (antes de crear, para incluirla en el insert)
         let imagenes = [];
         if (fetchCovers && j.nombre && !(j.imagenes || []).length) {
           try {
             setProgress({ done, total, current: j.nombre, phase: 'Buscando carátula…' });
-            const rawgResults = await searchGames(j.nombre, 3);
+            const clave = pn && consolaPorClave(claveConsola(pn)) ? claveConsola(pn) : null;
+            let rawgResults = await searchGames(j.nombre, 3, clave);
+            if (!rawgResults.length && clave) rawgResults = await searchGames(j.nombre, 3);
             if (rawgResults.length > 0 && rawgResults[0].background_image) {
               imagenes = [rawgResults[0].background_image];
               coversFound++;
             }
           } catch (_) {
-            // RAWG fallo silencioso — seguir sin carátula
+            // fallo silencioso — seguir sin carátula
           }
         }
 
@@ -346,7 +349,7 @@ export default function ImportModal({ open, onClose, onDone, plataformas = [] })
               </table>
             </div>
 
-            {/* Opción: buscar carátulas en RAWG */}
+            {/* Opción: buscar carátulas */}
             <div style={{ marginTop:14, padding:'10px 14px', background:'var(--bg-2)',
               border:'1px solid var(--border)', borderRadius:'var(--r-lg)',
               display:'flex', alignItems:'center', gap:10 }}>
@@ -359,7 +362,7 @@ export default function ImportModal({ open, onClose, onDone, plataformas = [] })
                 />
                 <div>
                   <span style={{ fontSize:13, fontWeight:600, color:'var(--text-1)' }}>
-                    Buscar carátulas en RAWG
+                    Buscar carátulas
                   </span>
                   <span style={{ fontSize:11, color:'var(--text-3)', display:'block', marginTop:1 }}>
                     Más lento pero añade imágenes automáticamente. Requiere conexión a internet.
@@ -420,7 +423,7 @@ export default function ImportModal({ open, onClose, onDone, plataformas = [] })
             </div>
             <p style={{ color:'var(--text-3)', fontSize:12, marginTop:16 }}>
               {results.coversFound > 0
-                ? `${results.coversFound} juego${results.coversFound!==1?'s':''} con carátula encontrada en RAWG. Los sin carátula puedes buscarlos después.`
+                ? `${results.coversFound} juego${results.coversFound!==1?'s':''} con carátula encontrada. Los sin carátula puedes buscarlos después.`
                 : 'Los juegos importados aparecen en tu biblioteca. Las carátulas se pueden buscar después con el botón "Importar carátulas".'}
             </p>
             <div className="form-actions" style={{ marginTop:24, justifyContent:'center' }}>

@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import PlataformaSelect from '../../components/PlataformaSelect';
 import { Plus, Heart, Edit2, Trash2, ShoppingCart, Wand2, Image, Loader } from 'lucide-react';
 import { Btn, Badge, PageHeader, EmptyState, ConfirmModal, Modal, Input, Select, Textarea, ImgThumbs, SkeletonList, CoverPicker } from '../../components/ui/index';
-import { autofillJuego } from '../../utils/rawg';
+import { autofillJuego } from '../../utils/buscador';
 import RawgNombre from '../../components/RawgNombre';
 import { CONSOLAS, claveConsola } from '../../data/consolas';
 import { useSort, SortTh } from '../../utils/useSort';
@@ -190,9 +191,9 @@ function DeseoForm({open,initial,onClose,onSave,plataformas}) {
 
   const autofill=async()=>{
     if(!f.nombre.trim()){setFillMsg('Escribe el nombre.');return;}
-    setFilling(true); setFillMsg('Buscando en RAWG…');
+    setFilling(true); setFillMsg('Buscando…');
     try{
-      const d=await autofillJuego(f.nombre);
+      const d=await autofillJuego(f.nombre,f.plataforma?claveConsola(f.plataforma):null);
       if(!d){setFillMsg('No encontrado.');setFilling(false);return;}
       setF(v=>({...v,genero:d.genero||v.genero,desarrolladora:d.desarrolladora||v.desarrolladora,
         fechaLanzamiento:d.fechaLanzamiento||v.fechaLanzamiento,
@@ -200,7 +201,7 @@ function DeseoForm({open,initial,onClose,onSave,plataformas}) {
         notas:v.notas||(d._description||'').slice(0,200),
         rawgId:String(d._rawgId||''),
       }));
-      setFillMsg('✅ Datos completados desde RAWG');
+      setFillMsg('✅ Datos completados');
     }catch{setFillMsg('Error de conexión.');}
     setFilling(false);
   };
@@ -211,23 +212,20 @@ function DeseoForm({open,initial,onClose,onSave,plataformas}) {
         <div className="form-gap">
           <div className="rawg-bar">
             <button className="rawg-btn" onClick={autofill} disabled={filling}>
-              {filling?<Loader size={14} className="spin"/>:<Wand2 size={14}/>} Autorrellenar con RAWG
+              {filling?<Loader size={14} className="spin"/>:<Wand2 size={14}/>} Autorrellenar
             </button>
             <button className="rawg-btn" onClick={()=>setCovers(true)}><Image size={14}/> Carátulas</button>
             {fillMsg&&<span className="rawg-msg">{fillMsg}</span>}
           </div>
-          {/* Primero la consola: así la búsqueda en RAWG trae solo juegos de esa consola */}
-          <Select label="Plataforma" value={f.plataforma} onChange={s('plataforma')}>
-            <option value="">--</option>
-            <optgroup label="Mis consolas">{plataformas.map(p=><option key={p.id} value={p.nombre}>{p.nombre}</option>)}</optgroup>
-            <optgroup label="Otras consolas">
-              {CONSOLAS.filter(c=>!plataformas.some(p=>claveConsola(p.nombre)===(c.img||claveConsola(c.nombre)))).map(c=><option key={c.nombre} value={c.nombre}>{c.nombre}</option>)}
-            </optgroup>
-          </Select>
+          {/* Primero la consola: así la búsqueda trae solo juegos de esa consola */}
+          <PlataformaSelect label="Plataforma" vacio="--" value={f.plataforma} onChange={v=>setF(x=>({...x,plataforma:v}))} grupos={[
+            {titulo:'Mis consolas',opciones:plataformas.map(p=>({value:p.nombre,nombre:p.nombre}))},
+            {titulo:'Otras consolas',opciones:CONSOLAS.filter(c=>!plataformas.some(p=>claveConsola(p.nombre)===(c.img||claveConsola(c.nombre)))).map(c=>({value:c.nombre,nombre:c.nombre}))},
+          ]}/>
           <RawgNombre value={f.nombre} onChange={v=>setF(x=>({...x,nombre:v}))} error={err.nombre} plataforma={f.plataforma}
             onPick={d=>{ setF(v=>({...v,nombre:d.nombre||v.nombre,genero:d.genero||v.genero,desarrolladora:d.desarrolladora||v.desarrolladora,
               fechaLanzamiento:d.fechaLanzamiento||v.fechaLanzamiento,imagenes:d.imagenes?.length?d.imagenes:v.imagenes,
-              notas:v.notas||d.descripcion||'',rawgId:d.rawgId||v.rawgId})); setFillMsg('✅ Datos completados desde RAWG'); }}/>
+              notas:v.notas||d.descripcion||'',rawgId:d.rawgId||v.rawgId})); setFillMsg(`✅ Datos completados desde ${d.fuente||'RAWG'}`); }}/>
           <div className="grid-3">
             <Select label="Género" value={f.genero} onChange={s('genero')}>
               <option value="">--</option>{GENEROS.map(g=><option key={g}>{g}</option>)}

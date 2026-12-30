@@ -189,6 +189,7 @@ export function createWebApi() {
       prestados: () => call('j:prestados'), prestar: d => call('j:prestar', d), devolver: id => call('j:devolver', id), sinFinal: d => call('j:sinFinal', d),
       hltbFetch: d => call('j:hltbFetch', d), ventasFetch: d => call('j:ventasFetch', d),
       metacriticFetch: d => call('j:metacriticFetch', d), metacriticRellenar: () => call('j:metacriticRellenar'),
+      precioBuscar: d => call('j:precioBuscar', d), precioRellenar: () => call('j:precioRellenar'),
     },
     deseos: {
       getAll: () => call('d:all'), create: d => call('d:create', d), update: d => call('d:update', d),

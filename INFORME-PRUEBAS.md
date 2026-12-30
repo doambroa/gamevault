@@ -1,5 +1,18 @@
 # GameVault — Informe de pruebas y errores corregidos
 
+## Versión 2.8.0 (30-12-2026)
+
+IGDB, miniaturas y precios 13/13 (nueva; con un IGDB simulado, porque aún no hay claves) · unitarias 53/53 · escritorio 46/46 · Android 16/16 · iPhone 9/9 · Telegram 24/24 · votación 17/17 · temas usados 6/6 · contraseñas 9/9 · borrar 6/6 · accesorios 8/8 · retos 27/28 y comunidad 31/43: los mismos fallos que da la 2.7.2 con los mismos datos de prueba.
+
+Los precios se comprobaron además contra las tiendas reales (Mario Tennis Fever, Fortune's Weave, Breath of the Wild, Hollow Knight, Hades II…).
+
+Errores encontrados y corregidos:
+1. La ficha de Nintendo de Fortune's Weave trae 34,99 € y la de Breath of the Wild 89,98 € (ampliación y lote): ahora se pide el precio del juego base (69,99 € los dos).
+2. Las sugerencias podían llegar desordenadas al escribir rápido y quedar las de un texto anterior: solo vale la última búsqueda.
+3. Al abrir la lista de consolas se desplazaba toda la ventana; las consolas negras no se veían con el tema oscuro.
+4. Las carátulas verticales de IGDB salían cortadas en las tarjetas: ahora se ven enteras.
+5. La app ponía 499,99 € de salida a la Switch 2.
+
 ## Versión 2.7.2 (23-12-2026)
 
 Listado de temas usados 6/6 (nueva, con datos reales y con inventados; el Ctrl+F, con el buscador real de Chromium) · retos 28/28 · votación 17/17 · Telegram 22/22 · unitarias 50/50.
