@@ -136,7 +136,7 @@ const PNG = fs.existsSync('/tmp/i-portada.jpg') ? fs.readFileSync('/tmp/i-portad
     return { ctx, page, rawg, tiendas };
   };
   const A = await abre('soiber'); const page = A.page;
-  const nuevo = async p => { await p.getByRole('button', { name: /Nuevo juego/ }).click(); return p.locator('.modal-box'); };
+  const nuevo = async p => { await p.getByRole('button', { name: /Nuevo juego/ }).click(); await p.waitForTimeout(500); return p.locator('.modal-box'); };   // espera a que acabe la animación de apertura
 
   await check('Lista de plataformas: miniatura transparente junto a cada nombre; teclado, escribir el nombre y Escape', async () => {
     const m = await nuevo(page); await m.locator('.ps-btn').click();
