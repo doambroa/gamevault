@@ -202,7 +202,14 @@ const PNG = fs.existsSync('/tmp/i-portada.jpg') ? fs.readFileSync('/tmp/i-portad
     await page.goto(URL0 + '#/deseos'); await page.getByRole('button', { name: /Añadir deseo/ }).click(); const m = page.locator('.modal-box');
     await m.locator('.ps-btn').click(); await m.getByText('Mis consolas').waitFor(); await m.getByText('Otras consolas').waitFor(); assert(await m.locator('.ps-op img').count() > 40); await page.screenshot({ path: path.join(OUT, '10-deseos.png') });
     await page.keyboard.press('Escape'); await elegirPlat(m, 'Switch 2'); await m.getByPlaceholder('Escribe el nombre del juego…').fill('fire emb');
-    await m.locator('.sug-item', { hasText: "Fortune's Weave" }).dispatchEvent('mousedown'); await m.getByText('✅ Datos completados desde IGDB').waitFor(); await m.getByRole('button', { name: 'Cancelar' }).click();
+    await m.locator('.sug-item', { hasText: "Fortune's Weave" }).dispatchEvent('mousedown'); await m.getByText('✅ Datos completados desde IGDB').waitFor();
+    await page.waitForTimeout(400); await m.getByPlaceholder('Escribe el nombre del juego…').fill('mario ten'); await m.locator('.sug-item', { hasText: 'Mario Tennis Fever' }).dispatchEvent('mousedown'); await m.getByText('Precio oficial en Nintendo: 69,99 €').waitFor();
+    await m.locator('.field', { hasText: 'Lo que espero pagar' }).last().locator('input').fill('50'); await m.locator('#df-salida').scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(OUT, '10b-deseo-precio.png') });
+    await m.getByRole('button', { name: 'Añadir a deseos' }).click(); const f = page.locator('tr', { hasText: 'Mario Tennis Fever' }); await f.getByText('69,99 €').waitFor(); await f.getByText('~50.00 €').waitFor();
+    // uno de antes, sin precio: se rellena solo; al pasar a la colección conserva el de salida
+    const r = await page.evaluate(async () => { const d = await window.api.deseos.create({ nombre: 'Mario Tennis Fever', plataforma: 'Switch 2', notas: 'viejo' }); const x = await window.api.deseos.precio(d.id);
+      const e = await window.api.deseos.update({ id: d.id, precioEstimado: 30 }); const p = (await window.api.plataformas.getAll()).find(p => p.nombre === 'Switch 2'); const mv = await window.api.deseos.moveToCollection({ id: d.id, plataformaId: p.id }); const j = (await window.api.juegos.getAll({})).find(j => j.id === mv.juegoId); return [d.precioSalida, x.precioSalida, e.precioSalida, e.precioSalidaFuente, e.notas, j.precioSalida, j.precio]; });
+    assert(JSON.stringify(r) === JSON.stringify([null, 69.99, 69.99, 'Nintendo', 'viejo', 69.99, 30]), JSON.stringify(r));
   });
   await A.ctx.close();
   await check('Móvil y un amigo: la lista cabe y se toca; no ve las claves; si IGDB cae, busca en RAWG', async () => {

@@ -38,6 +38,11 @@ Las bases de datos de versiones anteriores se actualizan solas al abrir la 1.8 (
 
 - También reconoce el mismo tema con **otro vídeo y el título en otro orden** («Outset Island - … Wind Waker OST» = «… Wind Waker HD OST 'Outset Island'»): compara las palabras del título sin contar las que no dicen nada (OST, HD, Music, Official, the, of…) ni el número de pista del principio. «VII» = «7» y «The Legend of Zelda» = «Zelda».
 
+## Novedades de la 2.8.1
+
+- Precio de salida también en la **lista de deseos**, con búsqueda automática y aparte de «Lo que espero pagar».
+- IGDB funciona en servidores con PHP sin `curl` (como XAMPP).
+
 ## Novedades de la 2.8.0
 
 - **Buscador de juegos con IGDB** (nombres, carátulas, fechas, desarrolladora, género y resumen), mucho más al día que RAWG y con la Switch 2 como consola propia. Se activa en **Ajustes → Buscador de juegos: IGDB** (solo administradores) con el ID de cliente y el secreto de una aplicación de [dev.twitch.tv](https://dev.twitch.tv/console/apps). Las claves se guardan solo en el servidor (`data/igdb.json`): no viajan a las apps ni van en la copia semanal. RAWG queda de reserva (IGDB sin configurar o sin conexión, o sin cuenta) y para la nota de Metacritic.

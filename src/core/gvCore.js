@@ -75,7 +75,7 @@ const MIGRATIONS = {
     ['precioSalidaFuente', 'TEXT'],   // 'Nintendo' | 'Steam' = encontrado solo; vacío = puesto a mano
     ['precioSalidaFetched', 'TEXT'],  // cuándo se buscó (aunque no se encontrara): no se vuelve a buscar
   ],
-  deseos: [],
+  deseos: [['precioSalida', 'REAL'], ['precioSalidaFuente', 'TEXT'], ['precioSalidaFetched', 'TEXT']],      // como en juegos
   accesorios: [],
 };
 
@@ -88,9 +88,9 @@ const JUEGO_FIELDS = ['plataformaId', 'nombre', 'precio', 'genero', 'numeroDeJug
 const ACC_FIELDS = ['plataformaId', 'nombre', 'tipo', 'unidades', 'precio', 'estado', 'fechaAdquisicion',
   'comentarios', 'imagenes'];
 const DESEO_FIELDS = ['nombre', 'plataforma', 'genero', 'desarrolladora', 'fechaLanzamiento', 'precioEstimado',
-  'prioridad', 'url', 'notas', 'imagenes', 'rawgId'];
+  'prioridad', 'url', 'notas', 'imagenes', 'rawgId', 'precioSalida'];
 const NUMERIC = new Set(['precio', 'precioSalida', 'precioAmerica', 'precioAsia', 'numeroDeJugadores',
-  'valoracion', 'plataformaId', 'precioEstimado', 'prioridad', 'unidades', 'metacritic']);
+  'valoracion', 'plataformaId', 'precioEstimado', 'prioridad', 'unidades', 'metacritic', 'precioSalida']);
 
 // Normaliza un valor de formulario para la BD
 function clean(field, v) {
@@ -570,18 +570,37 @@ function createCore({ SQL, bytes, persist = () => {}, http = null, onChange = ()
     'd:create': d => {
       if (!d || !String(d.nombre || '').trim()) throw new Error('El nombre es obligatorio');
       const id = insertRow('deseos', DESEO_FIELDS, { prioridad: 2, ...d });
+      if (clean('precioSalida', d.precioSalida) != null) run(`UPDATE deseos SET precioSalidaFuente=?,precioSalidaFetched=datetime('now') WHERE id=?`, [d.precioSalidaFuente || null, id]);
       return one('SELECT * FROM deseos WHERE id=?', [id]);
     },
-    'd:update': d => { updateRow('deseos', DESEO_FIELDS, d); return one('SELECT * FROM deseos WHERE id=?', [d.id]); },
+    'd:update': d => {
+      const a = one('SELECT * FROM deseos WHERE id=?', [Number(d.id)]); if (!a) return { error: 'not found' };
+      d = { ...a, ...d }; updateRow('deseos', DESEO_FIELDS, d);
+      const v = clean('precioSalida', d.precioSalida);
+      if (v !== (a.precioSalida ?? null)) run(`UPDATE deseos SET precioSalidaFuente=?,precioSalidaFetched=datetime('now') WHERE id=?`, [v == null ? null : d.precioSalidaFuente || null, a.id]);
+      else if ((a.precioSalidaFuente || v == null) && (clean('nombre', d.nombre) !== a.nombre || clean('plataforma', d.plataforma) !== a.plataforma))
+        run('UPDATE deseos SET precioSalida=NULL,precioSalidaFuente=NULL,precioSalidaFetched=NULL WHERE id=?', [a.id]);
+      return one('SELECT * FROM deseos WHERE id=?', [d.id]);
+    },
+    // Busca el precio oficial de un deseo que aún no se haya mirado; devuelve el deseo como queda
+    'd:precio': async id => {
+      const lee = () => one('SELECT * FROM deseos WHERE id=?', [Number(id)]);
+      const d = lee(); if (!d || !http || d.precioSalida != null || d.precioSalidaFetched != null || !tiendaDe(d.plataforma)) return d;
+      let p; try { p = await buscarPrecio(http, d); } catch (e) { log('[Precio] deseo:', e.message); return d; }
+      const k = lee(); if (!k || k.precioSalida != null || k.nombre !== d.nombre || k.plataforma !== d.plataforma) return k;
+      run(`UPDATE deseos SET precioSalida=?,precioSalidaFuente=?,precioSalidaFetched=datetime('now') WHERE id=?`, [p ? p.precio : null, p ? p.fuente : null, k.id]); dirty();
+      return lee();
+    },
     'd:delete': id => { run('DELETE FROM deseos WHERE id=?', [Number(id)]); return { ok: true }; },
     'd:move': ({ id, plataformaId }) => {
       const d = one('SELECT * FROM deseos WHERE id=?', [Number(id)]);
       if (!d) return { error: 'not found' };
       if (!one('SELECT id FROM plataformas WHERE id=?', [Number(plataformaId)])) return { error: 'Plataforma no válida' };
       const jid = batch(() => {
-        db.run(`INSERT INTO juegos (plataformaId,nombre,genero,desarrolladora,fechaLanzamiento,imagenes,precio,unidades,comentarios)
-          VALUES (?,?,?,?,?,?,?,1,?)`, [Number(plataformaId), d.nombre, d.genero, d.desarrolladora, d.fechaLanzamiento,
-          clean('imagenes', d.imagenes), d.precioEstimado, d.notas]);
+        db.run(`INSERT INTO juegos (plataformaId,nombre,genero,desarrolladora,fechaLanzamiento,imagenes,precio,unidades,comentarios,precioSalida,precioSalidaFuente,precioSalidaFetched)
+          VALUES (?,?,?,?,?,?,?,1,?,?,?,?)`, [Number(plataformaId), d.nombre, d.genero, d.desarrolladora, d.fechaLanzamiento,
+          clean('imagenes', d.imagenes), d.precioEstimado, d.notas,
+          d.precioSalida, d.precioSalidaFuente, d.precioSalida != null ? d.precioSalidaFetched || 'x' : null]);
         const newId = db.exec('SELECT last_insert_rowid()')[0].values[0][0];
         db.run('DELETE FROM deseos WHERE id=?', [Number(id)]);
         return newId;

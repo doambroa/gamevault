@@ -40,6 +40,7 @@ contextBridge.exposeInMainWorld('api', {
   deseos: {
     getAll:          ()  => ipcRenderer.invoke('d:all'),
     create:          (d) => ipcRenderer.invoke('d:create', d),
+    precio:          (id) => ipcRenderer.invoke('d:precio', id),
     update:          (d) => ipcRenderer.invoke('d:update', d),
     delete:          (id)=> ipcRenderer.invoke('d:delete', id),
     moveToCollection:(d) => ipcRenderer.invoke('d:move', d),

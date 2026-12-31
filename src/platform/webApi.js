@@ -192,7 +192,7 @@ export function createWebApi() {
       precioBuscar: d => call('j:precioBuscar', d), precioRellenar: () => call('j:precioRellenar'),
     },
     deseos: {
-      getAll: () => call('d:all'), create: d => call('d:create', d), update: d => call('d:update', d),
+      getAll: () => call('d:all'), create: d => call('d:create', d), precio: id => call('d:precio', id), update: d => call('d:update', d),
       delete: id => call('d:delete', id), moveToCollection: d => call('d:move', d),
     },
     accesorios: {

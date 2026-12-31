@@ -4,7 +4,8 @@ import { Plus, Heart, Edit2, Trash2, ShoppingCart, Wand2, Image, Loader } from '
 import { Btn, Badge, PageHeader, EmptyState, ConfirmModal, Modal, Input, Select, Textarea, ImgThumbs, SkeletonList, CoverPicker } from '../../components/ui/index';
 import { autofillJuego } from '../../utils/buscador';
 import RawgNombre from '../../components/RawgNombre';
-import { CONSOLAS, claveConsola } from '../../data/consolas';
+import { CONSOLAS, claveConsola, precioSalidaJuego, eur } from '../../data/consolas';
+import { PrecioSalida } from '../../components/PrecioSalida';
 import { useSort, SortTh } from '../../utils/useSort';
 import { parseImgs, thumb } from '../../utils/imgSrc';
 import { useNavigate } from 'react-router-dom';
@@ -16,7 +17,7 @@ const api = window.api;
 const GENEROS = ['Acción','Aventura','RPG','Deportes','Carreras','Plataformas','Shooter','Estrategia','Simulación','Lucha','Puzzle','Terror','MMORPG','Indie','Música','Otro'];
 const PL={1:'accent',2:'gold',3:'default'};
 const PN={1:'Alta',2:'Media',3:'Baja'};
-const EMPTY={nombre:'',plataforma:'',genero:'',desarrolladora:'',fechaLanzamiento:'',precioEstimado:'',prioridad:'2',url:'',notas:'',imagenes:[],rawgId:null};
+const EMPTY={nombre:'',plataforma:'',genero:'',desarrolladora:'',fechaLanzamiento:'',precioEstimado:'',precioSalida:'',precioSalidaFuente:'',prioridad:'2',url:'',notas:'',imagenes:[],rawgId:null};
 
 export default function DeseosPage() {
   const [items,  setItems]  = useState([]);
@@ -65,6 +66,11 @@ export default function DeseosPage() {
     setLoading(true);
     const [d,p]=await Promise.all([api.deseos.getAll(),api.plataformas.getAll()]);
     setItems(d); setPlats(p); setLoading(false);
+    // precio oficial de los que aún no se han mirado (solo Switch, Switch 2 y PC), de uno en uno
+    for(const x of d) if(x.precioSalida==null&&x.precioSalidaFetched==null&&/switch|\bpc\b|windows/i.test(x.plataforma||'')&&api.deseos.precio){
+      const r=await api.deseos.precio(x.id).catch(()=>null);
+      if(r?.precioSalida!=null) setItems(l=>l.map(y=>y.id===r.id?r:y));
+    }
   },[]);
   useEffect(()=>{ if(api) load(); else setLoading(false); },[load]);
 
@@ -102,7 +108,8 @@ export default function DeseosPage() {
               <SortTh label="Plataforma"   field="plataforma"       {...thP}/>
               <SortTh label="Género"       field="genero"           {...thP}/>
               <SortTh label="Lanzamiento"  field="fechaLanzamiento" {...thP}/>
-              <SortTh label="Precio est."  field="precioEstimado"   {...thP}/>
+              <SortTh label="De salida"    field="precioSalida"     {...thP}/>
+              <SortTh label="Espero pagar"  field="precioEstimado"   {...thP}/>
               <SortTh label="Prioridad"    field="prioridad"        {...thP}/>
               <th></th>
             </tr></thead>
@@ -133,6 +140,7 @@ export default function DeseosPage() {
                       {d.genero||'—'}
                     </td>
                     <td className="td-mono">{d.fechaLanzamiento||'—'}</td>
+                    <td className="td-salida"><PrecioSalida juego={d} plataforma={d.plataforma}/></td>
                     <td className="td-gold">{d.precioEstimado?`~${Number(d.precioEstimado).toFixed(2)} €`:'—'}</td>
                     <td><Badge color={PL[d.prioridad]||'default'}>{PN[d.prioridad]||'—'}</Badge></td>
                     <td><div style={{display:'flex',gap:4,justifyContent:'flex-end'}}>
@@ -183,11 +191,22 @@ function DeseoForm({open,initial,onClose,onSave,plataformas}) {
       const sane=Object.fromEntries(Object.entries({...EMPTY,...initial}).map(([k,v])=>[k,v===null?'':v]));
       setF({...sane,prioridad:String(initial.prioridad||2),imagenes:parseImgs(initial.imagenes)});
     }
-    setErr({}); setFillMsg('');
+    setErr({}); setFillMsg(''); setPMsg('');
   },[initial,open]);
   const s=k=>e=>setF(v=>({...v,[k]:e.target.value}));
   const validate=()=>{ const e={}; if(!f.nombre.trim()) e.nombre='Obligatorio'; setErr(e); return !Object.keys(e).length; };
   const submit=async()=>{ if(!validate()) return; setSaving(true); try{await onSave(f);}finally{setSaving(false);} };
+
+  // Precio de salida: se mira en la tienda oficial al elegir el juego o con «Buscar»; el puesto a mano se respeta
+  const [pMsg,setPMsg]=useState('');
+  const buscarPrecio=async(d,amano=false)=>{
+    if(!f.plataforma||!api?.juegos?.precioBuscar) return;
+    setPMsg('Buscando el precio…');
+    const r=await api.juegos.precioBuscar({...d,plataforma:f.plataforma}).catch(e=>({error:e.message}));
+    setPMsg(r?.ok||!amano?'':r?.error||'No se ha encontrado el precio exacto; puedes ponerlo a mano');
+    if(r?.ok) setF(v=>v.nombre!==d.nombre||(!amano&&v.precioSalida!==''&&!v.precioSalidaFuente)?v:{...v,precioSalida:r.precio,precioSalidaFuente:r.fuente});
+  };
+  const habitual=f.plataforma?precioSalidaJuego({},f.plataforma):null;
 
   const autofill=async()=>{
     if(!f.nombre.trim()){setFillMsg('Escribe el nombre.');return;}
@@ -202,6 +221,7 @@ function DeseoForm({open,initial,onClose,onSave,plataformas}) {
         rawgId:String(d._rawgId||''),
       }));
       setFillMsg('✅ Datos completados');
+      buscarPrecio({nombre:f.nombre,fechaLanzamiento:d.fechaLanzamiento});
     }catch{setFillMsg('Error de conexión.');}
     setFilling(false);
   };
@@ -225,7 +245,7 @@ function DeseoForm({open,initial,onClose,onSave,plataformas}) {
           <RawgNombre value={f.nombre} onChange={v=>setF(x=>({...x,nombre:v}))} error={err.nombre} plataforma={f.plataforma}
             onPick={d=>{ setF(v=>({...v,nombre:d.nombre||v.nombre,genero:d.genero||v.genero,desarrolladora:d.desarrolladora||v.desarrolladora,
               fechaLanzamiento:d.fechaLanzamiento||v.fechaLanzamiento,imagenes:d.imagenes?.length?d.imagenes:v.imagenes,
-              notas:v.notas||d.descripcion||'',rawgId:d.rawgId||v.rawgId})); setFillMsg(`✅ Datos completados desde ${d.fuente||'RAWG'}`); }}/>
+              notas:v.notas||d.descripcion||'',rawgId:d.rawgId||v.rawgId,...(v.precioSalidaFuente?{precioSalida:'',precioSalidaFuente:''}:{})})); buscarPrecio({nombre:d.nombre||f.nombre,fechaLanzamiento:d.fechaLanzamiento}); setFillMsg(`✅ Datos completados desde ${d.fuente||'RAWG'}`); }}/>
           <div className="grid-3">
             <Select label="Género" value={f.genero} onChange={s('genero')}>
               <option value="">--</option>{GENEROS.map(g=><option key={g}>{g}</option>)}
@@ -233,8 +253,20 @@ function DeseoForm({open,initial,onClose,onSave,plataformas}) {
             <Input label="Desarrolladora" value={f.desarrolladora} onChange={s('desarrolladora')}/>
             <Input label="Fecha lanzamiento" type="date" value={f.fechaLanzamiento} onChange={s('fechaLanzamiento')}/>
           </div>
-          <div className="grid-3">
-            <Input label="Precio estimado €" type="number" step="0.01" value={f.precioEstimado} onChange={s('precioEstimado')}/>
+          <div className="grid-2">
+            <div className="field">
+              <label className="field-label" htmlFor="df-salida">Precio de salida (€)</label>
+              <input id="df-salida" className="field-input" type="number" step="0.01" min="0" value={f.precioSalida} placeholder={habitual?`≈ ${habitual.precio}`:'—'}
+                onChange={e=>{const x=e.target.value;setPMsg('');setF(v=>({...v,precioSalida:x,precioSalidaFuente:''}));}}/>
+              <span className="jf-precio-nota">
+                {pMsg||(f.precioSalidaFuente?`Precio oficial en ${f.precioSalidaFuente}: ${eur(f.precioSalida)}`:f.precioSalida!==''?'Puesto a mano':habitual?`Sin precio exacto. Lo habitual en ${f.plataforma}: unos ${habitual.precio} €`:'Si lo sabes, ponlo a mano')}
+                {!pMsg.startsWith('Buscando')&&/switch|\bpc\b|windows/i.test(f.plataforma||'')&&f.nombre.trim().length>1&&
+                  <> <button type="button" className="gv-link" onClick={()=>buscarPrecio({nombre:f.nombre,fechaLanzamiento:f.fechaLanzamiento},true)}>Buscar</button></>}
+              </span>
+            </div>
+            <Input label="Lo que espero pagar (€)" type="number" step="0.01" min="0" value={f.precioEstimado} onChange={s('precioEstimado')}/>
+          </div>
+          <div className="grid-2">
             <Select label="Prioridad" value={f.prioridad} onChange={s('prioridad')}>
               <option value="1">🔴 Alta</option><option value="2">🟡 Media</option><option value="3">🟢 Baja</option>
             </Select>
